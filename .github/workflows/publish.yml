@@ -54,5 +54,16 @@ jobs:
       # No token: npm exchanges the job's OIDC identity (id-token: write above) for a
       # short-lived credential. The package lists this repository and workflow as a
       # trusted publisher on npmjs.com; provenance is implied by that exchange.
+      # The OIDC request URL exists only when the job has id-token: write. The http
+      # log level shows the token exchange with the registry and its status code, so
+      # a trusted-publisher mismatch is visible instead of a bare "need auth".
+      - name: Check OIDC availability
+        run: |
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "OIDC token request URL is available to this job"
+          else
+            echo "::error::No OIDC token request URL: the job lacks id-token: write"
+            exit 1
+          fi
       - name: Publish
-        run: npm publish --access public
+        run: npm publish --access public --loglevel http
