@@ -1,3 +1,4 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -5,6 +6,9 @@ import path from "node:path";
 export type TicketStage = "backlog" | "in-progress" | "testing" | "done";
 
 const HIDDEN_TEAM_IDS = new Set(["attestations"]);
+
+/** Kitchen exposes the personal workspace (agents.defaults.workspace) as team "main". */
+export const MAIN_TEAM_ID = "main";
 
 export interface TicketSummary {
   teamId: string;
@@ -29,8 +33,32 @@ function isPathLike(s: string) {
   return s.includes("/") || s.includes("\\");
 }
 
+/**
+ * The personal workspace: agents.defaults.workspace from ~/.openclaw/openclaw.json,
+ * or ~/.openclaw/workspace when the config is missing or does not set it.
+ *
+ * Synchronous on purpose: teamWorkspace() is called from synchronous helpers such
+ * as stageDir(), and the config is one small JSON file.
+ */
+export function mainWorkspace(): string {
+  const home = os.homedir();
+  try {
+    const raw = fsSync.readFileSync(path.join(home, ".openclaw", "openclaw.json"), "utf8");
+    const cfg = JSON.parse(raw) as { agents?: { defaults?: { workspace?: string } } };
+    const ws = cfg.agents?.defaults?.workspace;
+    if (typeof ws === "string" && ws.trim()) return path.resolve(ws.trim());
+  } catch {
+    // No config or unreadable config: fall back to the conventional location.
+  }
+  return path.join(home, ".openclaw", "workspace");
+}
+
 export function teamWorkspace(teamId: string) {
   assertSafeTeamId(teamId);
+  // "main" is not a ~/.openclaw/workspace-main folder; it is the personal workspace.
+  // The tickets board already read it from there, but the ticket page and the
+  // assign/move routes resolved it here and reported "Ticket not found".
+  if (teamId === MAIN_TEAM_ID) return mainWorkspace();
   return path.join(os.homedir(), ".openclaw", `workspace-${teamId}`);
 }
 
@@ -111,8 +139,9 @@ export function parseNumberFromFilename(filename: string): number | null {
 }
 
 function teamIdFromTeamDir(teamDir: string): string {
+  if (path.resolve(teamDir) === mainWorkspace()) return MAIN_TEAM_ID;
   const base = path.basename(teamDir);
-  if (base === "workspace") return "main";
+  if (base === "workspace") return MAIN_TEAM_ID;
   if (base.startsWith("workspace-")) return base.slice("workspace-".length);
   return base;
 }
@@ -133,7 +162,7 @@ export async function discoverTeamIds(): Promise<string[]> {
     .filter((id) => Boolean(id) && id !== "workspace" && !HIDDEN_TEAM_IDS.has(id));
 
   // Also include personal workspace scope.
-  teamIds.push("main");
+  teamIds.push(MAIN_TEAM_ID);
 
   return Array.from(new Set(teamIds)).sort();
 }
