@@ -27,12 +27,15 @@ jobs:
         run: |
           git checkout "${{ inputs.tag }}"
 
+      # No registry-url: with it, setup-node writes an .npmrc that reads a token from
+      # NODE_AUTH_TOKEN and fills that variable with a placeholder. npm then sends the
+      # placeholder as a token (the registry answers 404) and never tries the OIDC
+      # exchange, which it only does when no token is configured.
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
-          registry-url: "https://registry.npmjs.org"
 
       # Trusted publishing (OIDC) needs npm 11.5.1 or newer; Node 20 bundles npm 10.
       # npm 11 is the last major that runs on Node 20 (npm 12 requires Node 22).
