@@ -36,6 +36,9 @@ In GitHub protect environment **npm**, require independent release reviewers,
 prevent self-review where available, and restrict deployments to main. Protect
 main with required PR review/CI. YAML alone DOES NOT configure reviewer protection;
 missing external protection remains a release blocker.
+Read-only GitHub API inspection during preparation returned zero environments
+for this repository: the `npm` environment and reviewer protection still need
+to be created by an authorized repository administrator before dispatch.
 
 Use GitHub-hosted runners (self-hosted is unsupported). Node 24 meets npm's
 Node >=22.14 requirement; npm >=11.5.1 is checked. Publish gets only contents:read
@@ -67,13 +70,23 @@ Reference checked 2026-12-15: https://docs.npmjs.com/trusted-publishers/
 
 ## Local preparation evidence (2026-12-15)
 
-npm ci completed. Lint: 0 errors (116 warnings). Latest observed unit run:
-102 files / 675 tests passed. Final isolated gate exited 0: production Next build, actual tgz verification
-and isolated import all passed. Candidate SHA-256:
-61e01eadb2393d1731acb49a42f84d31ee15ffe74f26f41782e5496569f07416.
-Rebuild after any further concurrent runtime edits.
+npm ci completed. Final isolated gate: 102 test files / 687 tests passed;
+lint had 0 errors (116 warnings), production Next build and actual archive/import
+verification passed.
 Dependency audit reported 29 vulnerabilities (1 low, 9 moderate, 15 high, 4 critical).
 
 Both workflow YAML files and scripts were locally parsed/syntax-checked; all four
 workflow YAML documents parse. Actual GitHub-hosted execution and npm OIDC
 publication remain untested and unauthorized. No audit fixes were applied.
+
+## Additional clean consumer smoke
+
+The artifact gate now also runs `node scripts/verify-clean-consumer.mjs`. Both
+packages passed this separate clean consumer check locally. It installs
+the actual tgz into a fresh temporary production-only dependency tree, with a
+separate HOME/config/state and no inherited credentials. Dependency lifecycle
+scripts are disabled deliberately. It imports the packed plugin; Kitchen also
+prepares and closes Next without opening an HTTP listener. This checks packed
+server/static/config availability without checkout devDependencies. It does not
+validate native addon execution, real gateway registration, or live lifecycle
+recovery. No real teams/configuration are used.

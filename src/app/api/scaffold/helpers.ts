@@ -12,6 +12,10 @@ function teamDirFromTeamId(baseWorkspace: string, teamId: string) {
   return path.resolve(baseWorkspace, "..", `workspace-${teamId}`);
 }
 
+function unavailablePreflight() {
+  return NextResponse.json({ ok: false, error: "Cannot verify existing team/agent state. Restore discovery before creating or retrying." }, { status: 503 });
+}
+
 export async function validateAgentId(
   agentId: string,
   recipeIds: Set<string>
@@ -24,7 +28,7 @@ export async function validateAgentId(
     );
   }
   const agentsRes = await runOpenClaw(["agents", "list", "--json"]);
-  if (!agentsRes.ok) return null;
+  if (!agentsRes.ok) return unavailablePreflight();
   try {
     const agents = JSON.parse(agentsRes.stdout) as Array<{ id?: unknown }>;
     const exists = agents.some((a) => String(a.id ?? "").trim() === agentId);
@@ -35,7 +39,7 @@ export async function validateAgentId(
       );
     }
   } catch {
-    // ignore parse errors
+    return unavailablePreflight();
   }
   return null;
 }
@@ -56,7 +60,10 @@ export async function validateTeamId(
     const baseWorkspace = String(cfg.agents?.defaults?.workspace ?? "").trim();
     if (baseWorkspace) {
       const teamDir = teamDirFromTeamId(baseWorkspace, teamId);
-      const hasWorkspace = await fs.stat(teamDir).then(() => true).catch(() => false);
+      const hasWorkspace = await fs.stat(teamDir).then(() => true).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      });
       if (hasWorkspace) {
         return NextResponse.json(
           { ok: false, error: `Team workspace already exists: ${teamId}. Choose a new id or enable overwrite.` },
@@ -65,10 +72,10 @@ export async function validateTeamId(
       }
     }
   } catch {
-    // ignore
+    return unavailablePreflight();
   }
   const agentsRes = await runOpenClaw(["agents", "list", "--json"]);
-  if (!agentsRes.ok) return null;
+  if (!agentsRes.ok) return unavailablePreflight();
   try {
     const agents = JSON.parse(agentsRes.stdout) as Array<{ id?: unknown }>;
     const hasAgents = agents.some((a) => String(a.id ?? "").startsWith(`${teamId}-`));
@@ -82,31 +89,6 @@ export async function validateTeamId(
     // ignore
   }
   return null;
-}
-
-export async function withCronOverride<T>(
-  override: "yes" | "no" | undefined,
-  fn: () => Promise<T>
-): Promise<T> {
-  let prevCronInstallation: string | null = null;
-  if (override === "yes" || override === "no") {
-    const cfgPath = "plugins.entries.recipes.config.cronInstallation";
-    const prev = await runOpenClaw(["config", "get", cfgPath]);
-    prevCronInstallation = prev.stdout.trim() || null;
-    const next = override === "yes" ? "on" : "off";
-    await runOpenClaw(["config", "set", cfgPath, next]);
-  }
-  try {
-    return await fn();
-  } finally {
-    if (prevCronInstallation !== null) {
-      try {
-        await runOpenClaw(["config", "set", "plugins.entries.recipes.config.cronInstallation", prevCronInstallation]);
-      } catch {
-        // best-effort restore
-      }
-    }
-  }
 }
 
 async function getRecipeName(recipeId: string): Promise<string | undefined> {

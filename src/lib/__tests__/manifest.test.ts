@@ -6,7 +6,7 @@ import path from "node:path";
 // Mock fs to control manifest file reads
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, default: { ...actual.default, readFile: vi.fn() } };
+  return { ...actual, default: { ...actual.default, readFile: vi.fn(), stat: vi.fn() } };
 });
 
 // Mock openclaw to prevent real subprocess calls from triggerManifestRegeneration
@@ -38,6 +38,7 @@ function makeManifest(overrides?: Partial<KitchenManifest>): KitchenManifest {
 describe("manifest reader", () => {
   beforeEach(() => {
     vi.mocked(fs.readFile).mockReset();
+    vi.mocked(fs.stat).mockResolvedValue({ mtimeMs: 0 } as Awaited<ReturnType<typeof fs.stat>>);
   });
 
   it("reads and parses a valid manifest", async () => {
@@ -74,6 +75,18 @@ describe("manifest reader", () => {
     expect(result).not.toBeNull();
     expect(result!.teams["test-team"]).toBeDefined();
     expect(result!.teams.attestations).toBeUndefined();
+  });
+
+  it("rejects a recent manifest older than the agent configuration", async () => {
+    const manifest = makeManifest({ generatedAt: new Date(Date.now() - 1000).toISOString() });
+    vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(manifest));
+    vi.mocked(fs.stat).mockResolvedValue({ mtimeMs: Date.now() } as Awaited<ReturnType<typeof fs.stat>>);
+    expect(await readManifest()).toBeNull();
+  });
+
+  it.each([new Date(0).toISOString(), "invalid", new Date(Date.now() + 60000).toISOString()])("rejects stale or invalid timestamp %s", async (generatedAt) => {
+    vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(makeManifest({ generatedAt })));
+    expect(await readManifest()).toBeNull();
   });
 
   it("returns null when file is missing", async () => {

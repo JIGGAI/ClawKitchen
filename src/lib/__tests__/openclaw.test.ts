@@ -20,6 +20,11 @@ describe("openclaw", () => {
   });
 
   describe("runOpenClaw", () => {
+    it("strips bracket-prefixed plugin warnings before an agent inventory", async () => {
+      mockRunCommand.mockResolvedValue({ exitCode: 0, stdout: '[plugins] warning\n[doctor] note\n[{"id":"new-team-lead"}]', stderr: "" });
+      expect((await runOpenClaw(["agents", "list", "--json"])).stdout).toBe('[{"id":"new-team-lead"}]');
+    });
+
     it("returns ok true when exit is 0", async () => {
       mockRunCommand.mockResolvedValue({
         stdout: "stdout\n",

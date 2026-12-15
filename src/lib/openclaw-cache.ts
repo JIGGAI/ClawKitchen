@@ -95,19 +95,20 @@ function deleteDiskEntry(key: string): void {
 // in place and the next read will try again.
 function refreshInBackground(args: string[], ttl: number, key: string): void {
   if (inflight.has(key)) return;
-  const promise = (async () => {
+  // Defer invocation until ownership is registered, including synchronous errors.
+  const promise: Promise<OpenClawExecResult> = Promise.resolve().then(async () => {
     try {
       const value = await runOpenClaw(args);
-      if (value.ok) {
+      if (value.ok && inflight.get(key) === promise) {
         const expires = Date.now() + ttl;
         cache.set(key, { value, expires });
         writeDiskEntry(args, value, expires);
       }
       return value;
     } finally {
-      inflight.delete(key);
+      if (inflight.get(key) === promise) inflight.delete(key);
     }
-  })();
+  });
   inflight.set(key, promise);
   // Swallow rejections; the stale value already returned to the caller is
   // acceptable, and an unhandled rejection here would crash the process.
@@ -144,19 +145,20 @@ export async function cachedRunOpenClaw(
   const existing = inflight.get(key);
   if (existing) return existing;
 
-  const promise = (async () => {
+  // Defer invocation until ownership is registered, including synchronous errors.
+  const promise: Promise<OpenClawExecResult> = Promise.resolve().then(async () => {
     try {
       const value = await runOpenClaw(args);
-      if (value.ok) {
+      if (value.ok && inflight.get(key) === promise) {
         const expires = Date.now() + ttl;
         cache.set(key, { value, expires });
         writeDiskEntry(args, value, expires);
       }
       return value;
     } finally {
-      inflight.delete(key);
+      if (inflight.get(key) === promise) inflight.delete(key);
     }
-  })();
+  });
   inflight.set(key, promise);
   return promise;
 }

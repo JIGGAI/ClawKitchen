@@ -6,7 +6,8 @@ import { useState } from "react";
 import { ScaffoldOverlay, type ScaffoldOverlayStep } from "@/components/ScaffoldOverlay";
 import { fetchJsonWithStatus } from "@/lib/fetch-json";
 import { pollUntil } from "@/lib/poll";
-import { fetchScaffold } from "@/lib/scaffold-client";
+import { waitForTeamPageReady } from "@/lib/team-readiness";
+import { fetchScaffold, scaffoldAgentIds, scaffoldErrorMessage } from "@/lib/scaffold-client";
 import { useToast } from "@/components/ToastProvider";
 import { CreateTeamModal } from "./CreateTeamModal";
 import { CreateCustomTeamModal } from "./CreateCustomTeamModal";
@@ -239,33 +240,6 @@ export default function RecipesClient({
     return result ?? false;
   }
 
-  async function waitForTeamPageReady(teamId: string, opts?: { timeoutMs?: number }) {
-    const timeoutMs = opts?.timeoutMs ?? 30_000;
-    const result = await pollUntil<boolean>(
-      async () => {
-        try {
-          const [recipesRes, metaRes] = await Promise.all([
-            fetch("/api/recipes", { cache: "no-store" }),
-            fetch(`/api/teams/meta?teamId=${encodeURIComponent(teamId)}`, { cache: "no-store" }),
-          ]);
-
-          const recipesJson = (await recipesRes.json()) as { recipes?: Array<{ id?: unknown; kind?: unknown }> };
-          const list = Array.isArray(recipesJson.recipes) ? recipesJson.recipes : [];
-          const hasRecipe = list.some((r) => String(r.id ?? "") === teamId && String(r.kind ?? "") === "team");
-
-          const metaJson = (await metaRes.json()) as { ok?: boolean; missing?: boolean };
-          const hasMeta = Boolean(metaRes.ok && metaJson.ok && !metaJson.missing);
-
-          return hasRecipe && hasMeta ? true : null;
-        } catch {
-          return null;
-        }
-      },
-      { timeoutMs }
-    );
-    return result ?? false;
-  }
-
   async function attachTeamMeta(teamId: string, recipeId: string, recipeName: string) {
     const res = await fetchJsonWithStatus<{ ok?: boolean; error?: string }>("/api/teams/meta", {
       method: "POST",
@@ -299,7 +273,7 @@ export default function RecipesClient({
     setOverlayStep: React.Dispatch<React.SetStateAction<ScaffoldOverlayStep>>;
     successMessage: string;
     navigateTo: string;
-    waitBeforeNavigate?: () => Promise<unknown>;
+    waitBeforeNavigate?: (expectedIds: string[]) => Promise<unknown>;
   }) {
     const {
       kind,
@@ -334,7 +308,7 @@ export default function RecipesClient({
       const { res, json } = await fetchScaffold(body);
       if (!res.ok || !(json as { ok?: boolean }).ok)
         throw new Error(
-          String((json as { error?: string }).error || (kind === "team" ? "Create team failed" : "Create agent failed"))
+          scaffoldErrorMessage(json, kind === "team" ? "Create team failed" : "Create agent failed")
         );
 
       setOverlayStep(2);
@@ -351,16 +325,13 @@ export default function RecipesClient({
 
       if (/Restart required:/i.test(stderr)) {
         setOverlayStep(3);
-        try {
-          await fetch("/api/gateway/restart", { method: "POST" });
-        } catch {
-          // best-effort
-        }
+        // The CLI hint is not authorization to restart the entire gateway.
+        // Hot reload may still be settling; only poll readiness here.
         await waitForKitchenHealthy({ timeoutMs: 60_000 });
       }
 
       if (waitBeforeNavigate) {
-        await waitBeforeNavigate();
+        await waitBeforeNavigate(scaffoldAgentIds(json));
       }
 
       if (serveTimer) clearTimeout(serveTimer);
@@ -404,7 +375,7 @@ export default function RecipesClient({
       setOverlayStep,
       successMessage: `Created team: ${t}`,
       navigateTo: `/teams/${encodeURIComponent(t)}`,
-      waitBeforeNavigate: () => waitForTeamPageReady(t, { timeoutMs: 60_000 }),
+      waitBeforeNavigate: (ids) => waitForTeamPageReady(t, ids),
     });
   }
 
@@ -490,11 +461,11 @@ export default function RecipesClient({
         setOverlayStep,
         successMessage: `Created team: ${teamId}`,
         navigateTo: `/teams/${encodeURIComponent(teamId)}`,
-        waitBeforeNavigate: async () => {
+        waitBeforeNavigate: async (ids) => {
           // Some scaffold paths may not persist team.json (meta) immediately.
           // Ensure it exists so the team editor loads reliably.
           await attachTeamMeta(teamId, recipeId, "Custom Team");
-          await waitForTeamPageReady(teamId, { timeoutMs: 60_000 });
+          await waitForTeamPageReady(teamId, ids);
         },
       });
     } catch (e: unknown) {

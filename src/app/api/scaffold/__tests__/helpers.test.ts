@@ -2,7 +2,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   validateAgentId,
   validateTeamId,
-  withCronOverride,
   persistTeamProvenance,
   persistAgentProvenance,
 } from "../helpers";
@@ -120,7 +119,7 @@ describe("scaffold helpers", () => {
       vi.mocked(readOpenClawConfig).mockResolvedValue({
         agents: { defaults: { workspace: "/home/.openclaw/workspace" } },
       } as never);
-      vi.mocked(fs.stat).mockRejectedValue(new Error("not found"));
+      vi.mocked(fs.stat).mockRejectedValue(Object.assign(new Error("not found"), { code: "ENOENT" }));
       vi.mocked(runOpenClaw).mockResolvedValue({
         ok: true,
         stdout: JSON.stringify([]),
@@ -129,27 +128,6 @@ describe("scaffold helpers", () => {
       });
       const result = await validateTeamId("team1", new Set());
       expect(result).toBeNull();
-    });
-  });
-
-  describe("withCronOverride", () => {
-    it("runs fn without override when override undefined", async () => {
-      const fn = vi.fn().mockResolvedValue(42);
-      const result = await withCronOverride(undefined, fn);
-      expect(result).toBe(42);
-      expect(fn).toHaveBeenCalledTimes(1);
-      expect(runOpenClaw).not.toHaveBeenCalled();
-    });
-
-    it("runs fn and restores config when override yes", async () => {
-      vi.mocked(runOpenClaw)
-        .mockResolvedValueOnce({ ok: true, stdout: "off", stderr: "", exitCode: 0 })
-        .mockResolvedValueOnce({ ok: true, stdout: "", stderr: "", exitCode: 0 })
-        .mockResolvedValueOnce({ ok: true, stdout: "", stderr: "", exitCode: 0 });
-      const fn = vi.fn().mockResolvedValue("done");
-      const result = await withCronOverride("yes", fn);
-      expect(result).toBe("done");
-      expect(runOpenClaw).toHaveBeenCalledTimes(3); // get, set on, set restore
     });
   });
 
@@ -220,4 +198,13 @@ describe("scaffold helpers", () => {
       expect(writeCall[1]).toContain("agent1");
     });
   });
+});
+it("does not treat an unreadable workspace as absent", async () => {
+  vi.mocked(readOpenClawConfig).mockResolvedValue({ agents: { defaults: { workspace: "/fixture" } } });
+  vi.mocked(fs.stat).mockRejectedValue(Object.assign(new Error("denied"), { code: "EACCES" }));
+  expect((await validateTeamId("new-team", new Set()))?.status).toBe(503);
+});
+it("does not treat failed agent discovery as no agents", async () => {
+  vi.mocked(runOpenClaw).mockResolvedValue({ ok: false, exitCode: 1, stdout: "[]", stderr: "offline" });
+  expect((await validateAgentId("new-agent", new Set()))?.status).toBe(503);
 });

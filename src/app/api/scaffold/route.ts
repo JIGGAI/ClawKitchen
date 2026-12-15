@@ -1,3 +1,4 @@
+import { invalidateOpenClawCache } from "@/lib/openclaw-cache";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { runOpenClaw } from "@/lib/openclaw";
@@ -5,7 +6,6 @@ import { buildScaffoldArgs } from "@/lib/scaffold";
 import {
   validateAgentId,
   validateTeamId,
-  withCronOverride,
   persistTeamProvenance,
   persistAgentProvenance,
 } from "./helpers";
@@ -49,6 +49,13 @@ export async function POST(req: Request) {
   }
 
   const args = buildScaffoldArgs(body, { allowExisting: body.allowExisting });
+  if (body.cronInstallChoice !== undefined) {
+    if (body.cronInstallChoice !== "yes" && body.cronInstallChoice !== "no") {
+      return NextResponse.json({ ok: false, error: "cronInstallChoice must be yes|no" }, { status: 400 });
+    }
+    // Recipes >=0.5.6 rejects invalid choices before provisioning; no global config writes.
+    args.push("--cron-installation", body.cronInstallChoice === "yes" ? "on" : "off");
+  }
 
   try {
     if (!body.overwrite && !body.allowExisting) {
@@ -64,21 +71,37 @@ export async function POST(req: Request) {
       }
     }
 
-    return await withCronOverride(body.cronInstallChoice, async () => {
-      const { stdout, stderr } = await runOpenClaw(args);
-
-      if (body.kind === "team") {
-        const teamId = String(body.teamId ?? "").trim();
-        if (teamId) await persistTeamProvenance(teamId, body.recipeId, recipeHash);
-      }
-
-      if (body.kind === "agent") {
-        const agentId = String(body.agentId ?? "").trim();
-        if (agentId) await persistAgentProvenance(agentId, body.recipeId, recipeHash);
-      }
-
-      return NextResponse.json({ ok: true, args, stdout, stderr });
+    const result = await runOpenClaw(args).finally(() => {
+      // Even a failed command can have written agents/recipes or removed cron jobs.
+      invalidateOpenClawCache(["agents", "list"], ["recipes", "list"], ["cron"]);
     });
+    const { stdout, stderr } = result;
+    let reportedFailure = false;
+    try {
+      const payload = JSON.parse(stdout) as { ok?: boolean } | null;
+      reportedFailure = payload?.ok === false;
+    } catch {
+      // Older Recipes versions may emit non-JSON success output.
+    }
+    if (!result.ok || reportedFailure) {
+      return NextResponse.json({
+        ok: false, args, stdout, stderr, exitCode: result.exitCode,
+        error: stderr.trim() || "Scaffold command failed",
+        recovery: "Provisioning may have partially completed. Inspect the existing workspace, agents and cron jobs before retrying; do not overwrite or delete them automatically.",
+      }, { status: 500 });
+    }
+
+    if (body.kind === "team") {
+      const teamId = String(body.teamId ?? "").trim();
+      if (teamId) await persistTeamProvenance(teamId, body.recipeId, recipeHash);
+    }
+
+    if (body.kind === "agent") {
+      const agentId = String(body.agentId ?? "").trim();
+      if (agentId) await persistAgentProvenance(agentId, body.recipeId, recipeHash);
+    }
+
+    return NextResponse.json({ ok: true, args, stdout, stderr });
   } catch (e: unknown) {
     const err = e as { message?: string; stdout?: unknown; stderr?: unknown };
     return NextResponse.json(

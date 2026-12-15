@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fetchScaffold } from "../scaffold-client";
+import { fetchScaffold, scaffoldAgentIds, scaffoldErrorMessage } from "../scaffold-client";
 
 const mockFetch = vi.hoisted(() => vi.fn());
 
@@ -103,4 +103,13 @@ describe("scaffold-client", () => {
       expect(json).toEqual({ ok: false, error: "Scaffold failed" });
     });
   });
+});
+
+it("preserves recovery advice in both create UIs' shared error message", () => {
+  expect(scaffoldErrorMessage({ error: "cron failed", recovery: "Inspect partial state before retrying." }, "failed"))
+    .toBe("cron failed Inspect partial state before retrying.");
+});
+it("uses exact agent IDs returned by provisioning, including custom IDs", () => {
+  expect(scaffoldAgentIds({ stdout: JSON.stringify({ agents: [{ agentId: "custom-lead" }, { agentId: "sales-dev" }] }) })).toEqual(["custom-lead", "sales-dev"]);
+  expect(scaffoldAgentIds({ stdout: "invalid" })).toEqual([]);
 });

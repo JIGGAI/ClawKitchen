@@ -154,3 +154,18 @@ describe("cachedRunOpenClaw — stale-while-revalidate", () => {
     expect(vi.mocked(runOpenClaw)).toHaveBeenCalledTimes(1);
   });
 });
+
+ it("does not let an invalidated in-flight read resurrect stale inventory", async () => {
+  const args = ["agents", "list", "--json"];
+  let finishOld!: (value: { ok: boolean; exitCode: number; stdout: string; stderr: string }) => void;
+  vi.mocked(runOpenClaw).mockReturnValueOnce(new Promise(resolve => { finishOld = resolve; }))
+    .mockResolvedValueOnce({ ok: true, exitCode: 0, stdout: "new-inventory", stderr: "" });
+  const old = cachedRunOpenClaw(args);
+  invalidateOpenClawCache(["agents", "list"]);
+  expect((await cachedRunOpenClaw(args)).stdout).toBe("new-inventory");
+  finishOld({ ok: true, exitCode: 0, stdout: "old-inventory", stderr: "" });
+  await old;
+  expect((await cachedRunOpenClaw(args)).stdout).toBe("new-inventory");
+  expect(readEntryStdout(tmpDir, args)).toBe("new-inventory");
+  expect(runOpenClaw).toHaveBeenCalledTimes(2);
+});

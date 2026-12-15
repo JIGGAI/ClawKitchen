@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { errorMessage } from "@/lib/errors";
 import { fetchJson } from "@/lib/fetch-json";
 import { validateCreateId } from "@/lib/recipe-team-agents";
-import { fetchScaffold } from "@/lib/scaffold-client";
+import { waitForTeamPageReady } from "@/lib/team-readiness";
+import { fetchScaffold, scaffoldAgentIds, scaffoldErrorMessage } from "@/lib/scaffold-client";
 import type { AgentRecipeFrontmatter, Recipe, TeamRecipeFrontmatter } from "./types";
 import { parseFrontmatter } from "./recipe-editor-utils";
 import { TeamRecipePanelContent, AgentRecipePanelContent } from "./RecipeEditorPanel";
@@ -119,7 +120,8 @@ export default function RecipeEditor({ recipeId }: { recipeId: string }) {
           teamId: id,
           cronInstallChoice,
         });
-        if (!res.ok) throw new Error((json as { error?: string }).error || "Create Team failed");
+        if (!res.ok || !(json as { ok?: boolean }).ok) throw new Error(scaffoldErrorMessage(json, "Create Team failed"));
+        await waitForTeamPageReady(id, scaffoldAgentIds(json));
         setCreateModalKind(null);
         router.push(`/teams/${encodeURIComponent(id)}`);
       } else {
@@ -129,7 +131,7 @@ export default function RecipeEditor({ recipeId }: { recipeId: string }) {
           agentId: id,
           name: createName.trim() || undefined,
         });
-        if (!res.ok) throw new Error((json as { error?: string }).error || "Create Agent failed");
+        if (!res.ok || !(json as { ok?: boolean }).ok) throw new Error(scaffoldErrorMessage(json, "Create Agent failed"));
         setCreateModalKind(null);
         router.push(`/agents/${encodeURIComponent(id)}`);
       }

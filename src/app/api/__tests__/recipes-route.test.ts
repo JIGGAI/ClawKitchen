@@ -42,7 +42,7 @@ describe("api recipes route", () => {
     expect(json.error).toBe("Failed to parse openclaw recipes list output");
   });
 
-  it("returns empty array when data is not array", async () => {
+  it("rejects malformed inventory when data is not array", async () => {
     vi.mocked(runOpenClaw).mockResolvedValue({
       ok: true,
       exitCode: 0,
@@ -51,8 +51,8 @@ describe("api recipes route", () => {
     });
 
     const res = await GET();
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(500);
     const json = await res.json();
-    expect(json.recipes).toEqual([]);
+    expect(json.error).toContain("did not return an array");
   });
 });

@@ -50,32 +50,31 @@ function sanitizeStdout(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return raw;
 
-  // Fast path: already starts with JSON
-  const firstChar = trimmed[0];
-  if (firstChar === "[" || firstChar === "{" || firstChar === '"') return raw;
-
-  // Look for the first line starting with a JSON token
+  // A diagnostic such as "[plugins] ..." also starts with '['. Validate the
+  // complete suffix rather than assuming the first bracket starts JSON.
   const lines = trimmed.split("\n");
-  const jsonStartIdx = lines.findIndex((l) => /^\s*[[\{"]/.test(l));
-  if (jsonStartIdx > 0) {
-    // Verify the remainder is valid JSON before stripping
-    const candidate = lines.slice(jsonStartIdx).join("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*[[\{"]/.test(lines[i])) continue;
+    const candidate = lines.slice(i).join("\n");
     try {
       JSON.parse(candidate);
       return candidate;
     } catch {
-      // Not valid JSON after stripping — return original
+      // Keep scanning past diagnostic lines.
     }
   }
 
   return raw;
 }
 
-async function runOpenClawLocal(args: string[], options: { sanitizeStdout?: boolean } = {}): Promise<OpenClawExecResult> {
+async function runOpenClawLocal(args: string[], options: { sanitizeStdout?: boolean; requireShellFree?: boolean } = {}): Promise<OpenClawExecResult> {
   const { sanitizeStdout: shouldSanitize = true } = options;
   
   try {
     const isWindows = process.platform === "win32";
+    if (isWindows && options.requireShellFree) {
+      throw new Error("Lifecycle commands require a shell-free OpenClaw launcher; Windows lifecycle execution is not supported yet.");
+    }
     const res = await execFileAsync("openclaw", args, {
       timeout: 120000,
       windowsHide: true,
@@ -176,6 +175,13 @@ export async function runOpenClaw(args: string[]): Promise<OpenClawExecResult> {
     ["runner-once", "runner-tick", "worker-tick"].includes(args[2])
   ) {
     return runOpenClawLocal(args);
+  }
+
+  // Lifecycle commands write config then call gateway services. A generation-scoped
+  // runtime command lease can block the very reload they need to finish.
+  // Execute independently, as cron routes already do; retain the same timeout.
+  if (args[0] === "recipes" && ["scaffold", "scaffold-team", "remove-team"].includes(args[1])) {
+    return runOpenClawLocal(args, { requireShellFree: true });
   }
 
   const api = getKitchenApi();

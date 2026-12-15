@@ -13,9 +13,11 @@ export async function GET() {
     }
 
     // Fallback: subprocess call
-    const { stdout, stderr } = await runOpenClaw(["agents", "list", "--json"]);
-
+    const result = await runOpenClaw(["agents", "list", "--json"]);
+    const { stdout, stderr } = result;
+    if (!result.ok) throw new Error(stderr || "Agent discovery command failed");
     const agents = JSON.parse(stdout) as AgentListItem[];
+    if (!Array.isArray(agents)) throw new Error("Agent discovery did not return an array");
 
     return NextResponse.json({ agents, stderr: stderr || undefined });
   } catch (err) {

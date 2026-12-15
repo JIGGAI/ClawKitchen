@@ -81,7 +81,7 @@ describe("api teams remove-team route", () => {
       .mockResolvedValueOnce({
         ok: true,
         exitCode: 0,
-        stdout: JSON.stringify({ removed: true }),
+        stdout: JSON.stringify({ ok: true, removed: true }),
         stderr: "",
       });
 
@@ -94,7 +94,7 @@ describe("api teams remove-team route", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.ok).toBe(true);
-    expect(json.result).toEqual({ removed: true });
+    expect(json.result).toEqual({ ok: true, removed: true });
   });
 
   it("includes includeAmbiguous when specified", async () => {
@@ -123,4 +123,14 @@ describe("api teams remove-team route", () => {
       expect.arrayContaining(["--include-ambiguous"])
     );
   });
+  it.each(['{"ok":false,"error":"cron deletion failed"}', 'truncated JSON', '{}', '{"error":"failed"}', '{"ok":null}'])('does not report success for %s', async (stdout) => {
+    vi.mocked(runOpenClaw)
+      .mockResolvedValueOnce({ ok: true, exitCode: 0, stdout: "[]", stderr: "" })
+      .mockResolvedValueOnce({ ok: true, exitCode: 0, stdout, stderr: "" });
+    const res = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({ teamId: "new-team" }) }));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ ok: false });
+    expect(vi.mocked(runOpenClaw).mock.calls.filter(([args]) => args[1] === "remove-team")).toHaveLength(1);
+  });
+
 });
