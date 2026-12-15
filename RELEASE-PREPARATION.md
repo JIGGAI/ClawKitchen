@@ -68,9 +68,10 @@ Reference checked 2026-12-15: https://docs.npmjs.com/trusted-publishers/
 ## Local preparation evidence (2026-12-15)
 
 npm ci completed. Lint: 0 errors (116 warnings). Latest observed unit run:
-102 files / 675 tests passed. Production Next build and actual tgz/import
-verification passed in the earlier 668-test run; a final rebuild is required
-after concurrent runtime edits settle.
+102 files / 675 tests passed. Final isolated gate exited 0: production Next build, actual tgz verification
+and isolated import all passed. Candidate SHA-256:
+61e01eadb2393d1731acb49a42f84d31ee15ffe74f26f41782e5496569f07416.
+Rebuild after any further concurrent runtime edits.
 Dependency audit reported 29 vulnerabilities (1 low, 9 moderate, 15 high, 4 critical).
 
 Both workflow YAML files and scripts were locally parsed/syntax-checked; all four
