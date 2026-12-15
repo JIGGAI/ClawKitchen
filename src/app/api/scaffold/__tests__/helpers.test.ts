@@ -208,3 +208,10 @@ it("does not treat failed agent discovery as no agents", async () => {
   vi.mocked(runOpenClaw).mockResolvedValue({ ok: false, exitCode: 1, stdout: "[]", stderr: "offline" });
   expect((await validateAgentId("new-agent", new Set()))?.status).toBe(503);
 });
+
+it.each(["not json", "{}", "null", '"inventory"', "[null]"])("team inventory fails closed: %s", async (stdout) => {
+  vi.mocked(readOpenClawConfig).mockResolvedValue({ agents: { defaults: { workspace: "/fixture" } } });
+  vi.mocked(fs.stat).mockRejectedValue(Object.assign(new Error("missing"), { code: "ENOENT" }));
+  vi.mocked(runOpenClaw).mockResolvedValue({ ok: true, exitCode: 0, stdout, stderr: "" });
+  expect((await validateTeamId("new-team", new Set()))?.status).toBe(503);
+});

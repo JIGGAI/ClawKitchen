@@ -12,6 +12,12 @@ export async function POST(req: Request) {
   const body = (await req.json()) as { teamId?: string; includeAmbiguous?: boolean };
   const teamId = String(body.teamId ?? "").trim();
   if (!teamId) return NextResponse.json({ ok: false, error: "teamId is required" }, { status: 400 });
+  if (["main", "development-team"].includes(teamId.toLowerCase())) {
+    return NextResponse.json({ ok: false, error: "Refusing to remove protected team: " + teamId }, { status: 403 });
+  }
+  if (typeof body.teamId !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(teamId)) {
+    return NextResponse.json({ ok: false, error: "teamId must be a lowercase alphanumeric slug" }, { status: 400 });
+  }
   try {
     const match = await findRecipeById(teamId);
     if (match?.kind === "team" && match.source === "builtin") {

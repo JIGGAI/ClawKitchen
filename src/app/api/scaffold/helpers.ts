@@ -86,7 +86,7 @@ export async function validateTeamId(
       );
     }
   } catch {
-    // ignore
+    return unavailablePreflight();
   }
   return null;
 }
