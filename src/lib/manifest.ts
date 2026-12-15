@@ -65,7 +65,11 @@ export async function readManifest(): Promise<KitchenManifest | null> {
   try {
     const raw = await fs.readFile(MANIFEST_PATH, "utf8");
     const parsed = JSON.parse(raw) as KitchenManifest;
-    if (!parsed || parsed.version !== 1 || !parsed.generatedAt) return null;
+    if (!parsed || parsed.version !== 1 || !parsed.generatedAt || isManifestStale(parsed)) return null;
+    // A recent manifest can still predate a completed (or partial) team mutation.
+    // Do not replay its agent/team inventory after a configuration write.
+    const configStat = await fs.stat(path.join(os.homedir(), ".openclaw", "openclaw.json"));
+    if (configStat.mtimeMs > new Date(parsed.generatedAt).getTime()) return null;
     return sanitizeManifest(parsed);
   } catch {
     return null;
@@ -77,7 +81,7 @@ export async function readManifest(): Promise<KitchenManifest | null> {
  */
 export function isManifestStale(manifest: KitchenManifest): boolean {
   const age = Date.now() - new Date(manifest.generatedAt).getTime();
-  return age > STALE_THRESHOLD_MS;
+  return !Number.isFinite(age) || age < 0 || age > STALE_THRESHOLD_MS;
 }
 
 /**

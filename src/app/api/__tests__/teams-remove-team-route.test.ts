@@ -81,7 +81,7 @@ describe("api teams remove-team route", () => {
       .mockResolvedValueOnce({
         ok: true,
         exitCode: 0,
-        stdout: JSON.stringify({ removed: true }),
+        stdout: JSON.stringify({ ok: true, removed: true }),
         stderr: "",
       });
 
@@ -94,7 +94,7 @@ describe("api teams remove-team route", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.ok).toBe(true);
-    expect(json.result).toEqual({ removed: true });
+    expect(json.result).toEqual({ ok: true, removed: true });
   });
 
   it("includes includeAmbiguous when specified", async () => {
@@ -120,7 +120,31 @@ describe("api teams remove-team route", () => {
     );
     expect(runOpenClaw).toHaveBeenNthCalledWith(
       2,
-      expect.arrayContaining(["--include-ambiguous"])
+      expect.arrayContaining(["--include-ambiguous"]),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
   });
+  it.each(['{"ok":false,"error":"cron deletion failed"}', 'truncated JSON', '{}', '{"error":"failed"}', '{"ok":null}'])('does not report success for %s', async (stdout) => {
+    vi.mocked(runOpenClaw)
+      .mockResolvedValueOnce({ ok: true, exitCode: 0, stdout: "[]", stderr: "" })
+      .mockResolvedValueOnce({ ok: true, exitCode: 0, stdout, stderr: "" });
+    const res = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({ teamId: "new-team" }) }));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ ok: false });
+    expect(vi.mocked(runOpenClaw).mock.calls.filter(([args]) => args[1] === "remove-team")).toHaveLength(1);
+  });
+
+});
+
+it.each(["x/../../victim", "../victim", "x\\..\\victim", "%2e%2e", "--help", "a b", 123, {}])("rejects invalid removal ID before discovery: %s", async (teamId) => {
+  vi.mocked(runOpenClaw).mockReset();
+  const response = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({ teamId }) }));
+  expect(response.status).toBe(400);
+  expect(runOpenClaw).not.toHaveBeenCalled();
+});
+it.each(["main", "MAIN", "development-team", "Development-Team"])("protects %s before discovery", async (teamId) => {
+  vi.mocked(runOpenClaw).mockReset();
+  const response = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({ teamId }) }));
+  expect(response.status).toBe(403);
+  expect(runOpenClaw).not.toHaveBeenCalled();
 });

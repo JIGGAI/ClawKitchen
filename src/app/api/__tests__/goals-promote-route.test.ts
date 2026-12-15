@@ -25,7 +25,7 @@ describe("api goals promote route", () => {
   const teamWs = "/mock-workspace/development-team";
   const existingGoal = {
     id: "my-goal",
-    frontmatter: { id: "my-goal", title: "My Goal", tags: [], teams: ["development-team"] },
+    frontmatter: { id: "my-goal", title: "My Goal", status: "planned" as const, updatedAt: "2026-01-01T00:00:00Z", tags: [], teams: ["development-team"] },
     body: "## Existing body",
     raw: "",
   };
@@ -60,7 +60,6 @@ describe("api goals promote route", () => {
     vi.mocked(readGoal).mockResolvedValue(existingGoal);
     vi.mocked(writeGoal).mockResolvedValue({
       frontmatter: { ...existingGoal.frontmatter, status: "active" },
-      body: "",
       raw: "",
     });
     vi.mocked(readOpenClawConfig).mockResolvedValue({});
@@ -94,7 +93,6 @@ describe("api goals promote route", () => {
     vi.mocked(readGoal).mockResolvedValue(existingGoal);
     vi.mocked(writeGoal).mockResolvedValue({
       frontmatter: existingGoal.frontmatter,
-      body: "",
       raw: "",
     });
     vi.mocked(readOpenClawConfig).mockResolvedValue({
@@ -115,7 +113,6 @@ describe("api goals promote route", () => {
     vi.mocked(readGoal).mockResolvedValue(existingGoal);
     vi.mocked(writeGoal).mockResolvedValue({
       frontmatter: existingGoal.frontmatter,
-      body: "",
       raw: "",
     });
     vi.mocked(readOpenClawConfig).mockResolvedValue({
@@ -140,7 +137,6 @@ describe("api goals promote route", () => {
     vi.mocked(readGoal).mockResolvedValue(existingGoal);
     vi.mocked(writeGoal).mockResolvedValue({
       frontmatter: existingGoal.frontmatter,
-      body: "",
       raw: "",
     });
     vi.mocked(readOpenClawConfig).mockResolvedValue({
@@ -163,7 +159,6 @@ describe("api goals promote route", () => {
     vi.mocked(readGoal).mockResolvedValue(existingGoal);
     vi.mocked(writeGoal).mockResolvedValue({
       frontmatter: existingGoal.frontmatter,
-      body: "",
       raw: "",
     });
     vi.mocked(readOpenClawConfig).mockResolvedValue({});

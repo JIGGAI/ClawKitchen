@@ -49,7 +49,13 @@ const EXPERIMENTAL_TABS = [
 
 type TabId = (typeof BASE_TABS | typeof EXPERIMENTAL_TABS)[number]["id"];
 
-export default function TeamEditor({ teamId, teamName, initialTab }: { teamId: string; teamName?: string | null; initialTab?: string }) {
+type TeamEditorProps = { teamId: string; teamName?: string | null; initialTab?: string };
+
+export default function TeamEditor(props: TeamEditorProps) {
+  return <TeamEditorContent key={`${props.teamId}:${props.initialTab ?? ""}`} {...props} />;
+}
+
+function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
   const router = useRouter();
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
   const [fromId, setFromId] = useState<string>("");
@@ -103,7 +109,6 @@ export default function TeamEditor({ teamId, teamName, initialTab }: { teamId: s
   // Extract team type from recipe frontmatter
   const DEFAULT_TEAM_TYPE = '';
   
-  const [teamType, setTeamType] = useState<string>(DEFAULT_TEAM_TYPE);
 
   const recipeAgents = useMemo(() => {
     const md = String(content ?? "");
@@ -137,10 +142,7 @@ export default function TeamEditor({ teamId, teamName, initialTab }: { teamId: s
     }
   }, [content]);
 
-  // Update teamType when recipe content changes
-  useEffect(() => {
-    setTeamType(recipeTeamType);
-  }, [recipeTeamType]);
+  const teamType = recipeTeamType;
 
   const [newRole, setNewRole] = useState<string>("");
   const [customRole, setCustomRole] = useState<string>("");
@@ -173,22 +175,7 @@ export default function TeamEditor({ teamId, teamName, initialTab }: { teamId: s
   const canEditTargetId = true;
 
   useEffect(() => {
-    setToId(teamId);
-    setToName(teamId);
-    setContent("");
-    setLoadedRecipeHash(null);
-    setTeamMetaRecipeHash(null);
-    setPublishOpen(false);
-    setDeleteOpen(false);
-    const valid: TabId[] = ["recipe", "agents", "skills", "cron", "files", "memory", "orchestrator", "workflows"];
-    if (initialTab && valid.includes(initialTab as TabId)) {
-      setActiveTab(initialTab as TabId);
-    }
-  }, [teamId, initialTab]);
-
-  useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     loadTeamEditorInitial(teamId, {
       setRecipes,
       setLockedFromId,
@@ -272,6 +259,8 @@ export default function TeamEditor({ teamId, teamName, initialTab }: { teamId: s
     if (!id) return;
     if (content.trim()) return;
     if (loadingSource) return;
+    // This effect starts an external request; loading/error state belongs to that request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- request lifecycle, not derived render state
     void onLoadTeamRecipeMarkdown();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Sync toId to load; onLoadTeamRecipeMarkdown and content are intentionally omitted.
   }, [toId]);

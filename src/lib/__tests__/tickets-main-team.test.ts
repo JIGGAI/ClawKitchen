@@ -26,7 +26,7 @@ const HOME = await vi.hoisted(async () => {
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>();
   const homedir = () => HOME;
-  return { ...actual, default: { ...actual.default, homedir }, homedir };
+  return { ...actual, default: { ...actual, homedir }, homedir };
 });
 
 const openclawDir = path.join(HOME, ".openclaw");

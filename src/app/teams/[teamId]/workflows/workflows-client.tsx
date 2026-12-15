@@ -184,6 +184,8 @@ export default function WorkflowsClient({ teamId, llmTaskEnabled }: { teamId: st
   );
 
   useEffect(() => {
+    // This effect starts an external request; loading/error state belongs to that request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- request lifecycle, not derived render state
     void load();
   }, [load]);
 

@@ -42,21 +42,21 @@ function rowClass(selected: boolean, disabled: boolean): string {
   return `${base} text-[color:var(--ck-text-secondary)] hover:bg-white/5`;
 }
 
-export function WorkspaceFileTree({
-  teamId,
-  scaffold,
-  selectedPath,
-  onSelectFile,
-  fetchImpl,
-}: {
+type WorkspaceFileTreeProps = {
   teamId: string;
-  /** The recipe's expected files, for badges and for listing missing ones. */
+  /** Expected files, for badges and missing-file entries. */
   scaffold?: ScaffoldFileEntry[];
   selectedPath: string;
   onSelectFile: (path: string) => void;
   /** Injectable for tests. */
   fetchImpl?: typeof fetch;
-}) {
+};
+
+export function WorkspaceFileTree(props: WorkspaceFileTreeProps) {
+  return <WorkspaceFileTreeContent key={props.teamId} {...props} />;
+}
+
+function WorkspaceFileTreeContent({ teamId, scaffold, selectedPath, onSelectFile, fetchImpl }: WorkspaceFileTreeProps) {
   const doFetch = fetchImpl ?? fetch;
   const [dirs, setDirs] = useState<Record<string, DirState>>({});
   const [open, setOpen] = useState<Set<string>>(new Set([""]));
@@ -84,8 +84,7 @@ export function WorkspaceFileTree({
   );
 
   useEffect(() => {
-    setDirs({});
-    setOpen(new Set([""]));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- directory request owns its loading status
     void loadDir("");
   }, [teamId, loadDir]);
 

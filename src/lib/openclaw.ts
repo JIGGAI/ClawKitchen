@@ -1,6 +1,7 @@
 import { getKitchenApi } from "@/lib/kitchen-api";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { runOwnedProcess } from "@/lib/owned-process";
 
 const execFileAsync = promisify(execFile);
 
@@ -50,21 +51,17 @@ function sanitizeStdout(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return raw;
 
-  // Fast path: already starts with JSON
-  const firstChar = trimmed[0];
-  if (firstChar === "[" || firstChar === "{" || firstChar === '"') return raw;
-
-  // Look for the first line starting with a JSON token
+  // A diagnostic such as "[plugins] ..." also starts with '['. Validate the
+  // complete suffix rather than assuming the first bracket starts JSON.
   const lines = trimmed.split("\n");
-  const jsonStartIdx = lines.findIndex((l) => /^\s*[[\{"]/.test(l));
-  if (jsonStartIdx > 0) {
-    // Verify the remainder is valid JSON before stripping
-    const candidate = lines.slice(jsonStartIdx).join("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*[[\{"]/.test(lines[i])) continue;
+    const candidate = lines.slice(i).join("\n");
     try {
       JSON.parse(candidate);
       return candidate;
     } catch {
-      // Not valid JSON after stripping — return original
+      // Keep scanning past diagnostic lines.
     }
   }
 
@@ -157,7 +154,7 @@ export async function runOpenClawRaw(args: string[]): Promise<OpenClawExecResult
   return runOpenClawLocal(args, { sanitizeStdout: false });
 }
 
-export async function runOpenClaw(args: string[]): Promise<OpenClawExecResult> {
+export async function runOpenClaw(args: string[], options: { signal?: AbortSignal } = {}): Promise<OpenClawExecResult> {
   // In some Kitchen runtime contexts, `api.runtime.system.runCommandWithTimeout`
   // is executed with a restricted allowlist that does not include the `cron` tool,
   // causing `openclaw cron ...` to fail with "Tool not available: cron".
@@ -176,6 +173,15 @@ export async function runOpenClaw(args: string[]): Promise<OpenClawExecResult> {
     ["runner-once", "runner-tick", "worker-tick"].includes(args[2])
   ) {
     return runOpenClawLocal(args);
+  }
+
+  // Lifecycle commands write config then call gateway services. A generation-scoped
+  // runtime command lease can block the very reload they need to finish.
+  // Own a POSIX process group independently, with deadline/cancellation cleanup.
+  // An HTTP error or abort does not imply no writes: this is not a transaction.
+  if (args[0] === "recipes" && ["scaffold", "scaffold-team", "remove-team"].includes(args[1])) {
+    const result = await runOwnedProcess("openclaw", args, { timeoutMs: 120000, signal: options.signal });
+    return { ...result, stdout: result.ok ? sanitizeStdout(result.stdout) : result.stdout };
   }
 
   const api = getKitchenApi();

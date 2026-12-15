@@ -10,7 +10,9 @@ export async function GET() {
   }
 
   // Fallback: subprocess call
-  const { stdout, stderr } = await runOpenClaw(["recipes", "list"]);
+  const result = await runOpenClaw(["recipes", "list"]);
+  const { stdout, stderr } = result;
+  if (!result.ok) return NextResponse.json({ error: "Failed to list recipes", stdout, stderr }, { status: 500 });
   if (stderr.trim()) {
     // non-fatal warnings go to stderr sometimes; still try to parse stdout.
   }
@@ -22,6 +24,7 @@ export async function GET() {
     return NextResponse.json({ error: "Failed to parse openclaw recipes list output", stderr, stdout }, { status: 500 });
   }
 
-  const list = Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) return NextResponse.json({ error: "Recipe discovery did not return an array", stdout, stderr }, { status: 500 });
+  const list = data;
   return NextResponse.json({ recipes: list, stderr });
 }

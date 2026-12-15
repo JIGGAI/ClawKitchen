@@ -52,7 +52,7 @@ describe("ConfirmationModal", () => {
         <p>Body</p>
       </ConfirmationModal>
     );
-    const modal = screen.getByText("Confirm Close").closest(".rounded-2xl");
+    const modal = screen.getByText("Confirm Close").closest<HTMLElement>(".rounded-2xl");
     fireEvent.click(within(modal!).getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -70,7 +70,7 @@ describe("ConfirmationModal", () => {
         <p>Body</p>
       </ConfirmationModal>
     );
-    const modal = screen.getByText("Confirm Submit").closest(".rounded-2xl");
+    const modal = screen.getByText("Confirm Submit").closest<HTMLElement>(".rounded-2xl");
     fireEvent.click(within(modal!).getByRole("button", { name: "Submit" }));
     expect(onConfirm).toHaveBeenCalled();
   });

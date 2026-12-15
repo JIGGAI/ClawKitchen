@@ -115,11 +115,14 @@ export default function ChatClient({
   }, [threadKey]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- setters run after awaited network I/O (including async rejection)
     void loadThreads();
   }, [loadThreads]);
 
-  useEffect(() => {
-    followLatestRef.current = true;
+  // Reset thread-local view state before rendering a different conversation.
+  const [previousThread, setPreviousThread] = useState(threadKey);
+  if (previousThread !== threadKey) {
+    setPreviousThread(threadKey);
     setShowJumpToLatest(false);
     setMessages([]);
     setBackgroundActivities([]);
@@ -128,6 +131,11 @@ export default function ChatClient({
     setThinkingText(null);
     setLiveActivities([]);
     setError(null);
+  }
+
+  useEffect(() => {
+    followLatestRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- history updates arrive after awaited network I/O
     void loadHistory();
   }, [loadHistory]);
 

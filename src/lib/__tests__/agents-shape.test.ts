@@ -54,7 +54,7 @@ describe("agents-shape", () => {
     // OpenClaw migrates a leftover agents.list back over agents.entries, so it must go.
     const next = withAgents({ agents: { entries: {}, list: [{ id: "stale" }] } }, [{ id: "main" }]);
     expect(next.agents?.list).toBeUndefined();
-    expect(next.agents?.entries?.main).toEqual({});
+    expect(next.agents?.entries).toHaveProperty("main", {});
   });
 
   it("withAgents preserves sibling keys such as defaults", () => {

@@ -1,3 +1,4 @@
+import type { WorkflowRunFileV1 } from "@/lib/workflows/runs-types";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { GET, POST } from "../teams/workflow-runs/route";
 
@@ -87,17 +88,17 @@ describe("api teams workflow-runs route", () => {
     vi.mocked(listWorkflowRuns).mockResolvedValue({
       ok: true,
       dir: "/home/test",
-      files: ["run-1.run.json"],
+      runIds: ["run-1"],
     });
     const res = await GET(new Request("https://test?teamId=team1&workflowId=wf1"));
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.ok).toBe(true);
-    expect(json.files).toEqual(["run-1.run.json"]);
+    expect(json.runIds).toEqual(["run-1"]);
   });
 
   it("GET returns 200 with run when runId provided", async () => {
-    const run = { id: "run-1", status: "running", nodes: [] };
+    const run: WorkflowRunFileV1 = { schema: "clawkitchen.workflow-run.v1", workflowId: "wf1", startedAt: "2026-03-28T12:00:00Z", id: "run-1", status: "running", nodes: [] };
     vi.mocked(readWorkflowRun).mockResolvedValue({
       ok: true,
       path: "/home/test/run-1.run.json",
@@ -139,6 +140,9 @@ describe("api teams workflow-runs route", () => {
       ok: true,
       path: "/home/test/wf1.workflow.json",
       workflow: {
+        schema: "clawkitchen.workflow.v1",
+        name: "Test",
+        edges: [],
         id: "wf1",
         nodes: [
           { id: "start", type: "start" },
@@ -146,7 +150,7 @@ describe("api teams workflow-runs route", () => {
           { id: "end", type: "end" },
         ],
       },
-    } as unknown as { ok: true; path: string; workflow: { id: string; nodes: Array<{ id: string; type: string; config?: { agentId?: string } }> } });
+    });
 
     vi.mocked(runOpenClaw).mockResolvedValue({
       ok: true,
@@ -173,7 +177,7 @@ describe("api teams workflow-runs route", () => {
   });
 
   it("POST stop action changes status to canceled for running runs", async () => {
-    const mockRun = {
+    const mockRun: WorkflowRunFileV1 = {
       schema: "clawkitchen.workflow-run.v1",
       id: "test-run-1",
       workflowId: "wf1",
@@ -184,7 +188,7 @@ describe("api teams workflow-runs route", () => {
         { nodeId: "pending-node", status: "pending" },
         { nodeId: "running-node", status: "running", startedAt: "2026-03-28T12:00:02Z" },
       ],
-    } as const;
+    };
 
     vi.mocked(readWorkflowRun).mockResolvedValue({
       ok: true,
@@ -223,7 +227,7 @@ describe("api teams workflow-runs route", () => {
   });
 
   it("POST stop action returns error for completed runs", async () => {
-    const mockRun = {
+    const mockRun: WorkflowRunFileV1 = {
       schema: "clawkitchen.workflow-run.v1",
       id: "test-run-1",
       workflowId: "wf1",
@@ -231,7 +235,7 @@ describe("api teams workflow-runs route", () => {
       endedAt: "2026-03-28T12:05:00Z",
       status: "success",
       nodes: [],
-    } as const;
+    };
 
     vi.mocked(readWorkflowRun).mockResolvedValue({
       ok: true,
@@ -254,14 +258,14 @@ describe("api teams workflow-runs route", () => {
   });
 
   it("POST delete action returns success", async () => {
-    const mockRun = {
+    const mockRun: WorkflowRunFileV1 = {
       schema: "clawkitchen.workflow-run.v1",
       id: "test-run-1",
       workflowId: "wf1",
       startedAt: "2026-03-28T12:00:00Z",
       status: "success",
       nodes: [],
-    } as const;
+    };
 
     vi.mocked(readWorkflowRun).mockResolvedValue({
       ok: true,

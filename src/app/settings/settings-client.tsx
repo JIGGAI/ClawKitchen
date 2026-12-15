@@ -6,6 +6,27 @@ import { fetchJson } from "@/lib/fetch-json";
 
 type Mode = "off" | "prompt" | "on";
 
+function Option({ value, title, help, mode, disabled, onSelect }: { value: Mode; title: string; help: string; mode: Mode; disabled: boolean; onSelect: (value: Mode) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(value)}
+      disabled={disabled}
+      className={`ck-glass w-full text-left px-4 py-3 transition-colors hover:bg-white/10 ${
+        mode === value ? "border-[color:var(--ck-accent-red)]" : ""
+      }`}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="font-medium">{title}</div>
+        {mode === value ? (
+          <div className="text-xs font-medium text-[color:var(--ck-accent-red)]">Selected</div>
+        ) : null}
+      </div>
+      <div className="mt-1 text-sm text-[color:var(--ck-text-secondary)]">{help}</div>
+    </button>
+  );
+}
+
 export default function SettingsClient() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -52,34 +73,16 @@ export default function SettingsClient() {
     }
   }
 
-  const Option = ({ value, title, help }: { value: Mode; title: string; help: string }) => (
-    <button
-      type="button"
-      onClick={() => save(value)}
-      disabled={loading || saving}
-      className={`ck-glass w-full text-left px-4 py-3 transition-colors hover:bg-white/10 ${
-        mode === value ? "border-[color:var(--ck-accent-red)]" : ""
-      }`}
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="font-medium">{title}</div>
-        {mode === value ? (
-          <div className="text-xs font-medium text-[color:var(--ck-accent-red)]">Selected</div>
-        ) : null}
-      </div>
-      <div className="mt-1 text-sm text-[color:var(--ck-text-secondary)]">{help}</div>
-    </button>
-  );
 
   return (
     <div className="space-y-3">
-      <Option value="off" title="Off" help="Never install or reconcile recipe-defined cron jobs." />
-      <Option
+      <Option mode={mode} disabled={loading || saving} onSelect={save} value="off" title="Off" help="Never install or reconcile recipe-defined cron jobs." />
+      <Option mode={mode} disabled={loading || saving} onSelect={save}
         value="prompt"
         title="Prompt (default)"
         help="Ask at scaffold time. Default answer should be No; jobs are installed disabled unless you opt in."
       />
-      <Option value="on" title="On" help="Install/reconcile jobs during scaffold (enabledByDefault controls new jobs)." />
+      <Option mode={mode} disabled={loading || saving} onSelect={save} value="on" title="On" help="Install/reconcile jobs during scaffold (enabledByDefault controls new jobs)." />
 
       {msg ? (
         <div className="mt-2 rounded-lg border border-white/10 bg-white/5 p-3 text-sm">

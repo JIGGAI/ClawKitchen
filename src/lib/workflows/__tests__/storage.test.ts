@@ -84,7 +84,7 @@ describe("lib/workflows storage", () => {
 
   describe("readWorkflow", () => {
     it("returns parsed workflow", async () => {
-      const wf = { schema: "clawkitchen.workflow.v1", id: "wf1", name: "Test", nodes: [], edges: [] };
+      const wf = { schema: "clawkitchen.workflow.v1" as const, id: "wf1", name: "Test", nodes: [], edges: [] };
       vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(wf));
       const r = await readWorkflow("team1", "wf1");
       expect(r.ok).toBe(true);
@@ -100,7 +100,7 @@ describe("lib/workflows storage", () => {
     it("writes workflow with schema", async () => {
       vi.mocked(fs.mkdir).mockResolvedValue(undefined);
       vi.mocked(fs.writeFile).mockResolvedValue(undefined);
-      const wf = { schema: "clawkitchen.workflow.v1", id: "wf1", name: "Test", nodes: [], edges: [] };
+      const wf = { schema: "clawkitchen.workflow.v1" as const, id: "wf1", name: "Test", nodes: [], edges: [] };
       const r = await writeWorkflow("team1", wf);
       expect(r.ok).toBe(true);
       expect(fs.writeFile).toHaveBeenCalledWith(

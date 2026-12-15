@@ -99,6 +99,8 @@ export default function PluginTabs({ teamType, teamId }: PluginTabsProps) {
   }, [teamId]);
 
   useEffect(() => {
+    // This effect starts an external request; loading/error state belongs to that request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- request lifecycle, not derived render state
     void loadPlugins();
   }, [loadPlugins]);
 
@@ -143,6 +145,7 @@ export default function PluginTabs({ teamType, teamId }: PluginTabsProps) {
       if (!tabId) continue;
       const tabKey = `${plugin.id}:${tabId}`;
       if (!loadedTabs.has(tabKey)) {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- setters run after awaited network I/O (including async rejection)
         void loadPluginTab(plugin.id, tabId);
       }
     }

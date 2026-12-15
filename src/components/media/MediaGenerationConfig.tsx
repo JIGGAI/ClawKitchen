@@ -21,7 +21,7 @@ interface MediaGenerationConfigProps {
 export function MediaGenerationConfigComponent({ config, onChange, teamId, workflow, workflowNodeIds, workflowEdges, currentNodeId }: MediaGenerationConfigProps) {
   const [providers, setProviders] = useState<MediaProvider[]>([]);
   const [loading, setLoading] = useState(true);
-  const [errors, setErrors] = useState<string[]>([]);
+  const errors = useMemo(() => validateMediaConfig(config), [config]);
 
   // Load available providers
   useEffect(() => {
@@ -41,11 +41,6 @@ export function MediaGenerationConfigComponent({ config, onChange, teamId, workf
     loadProviders();
   }, [teamId]);
 
-  // Validate config on change
-  useEffect(() => {
-    const configErrors = validateMediaConfig(config);
-    setErrors(configErrors);
-  }, [config]);
 
   const updateConfig = (updates: Partial<MediaGenerationConfig>) => {
     onChange({ ...config, ...updates });

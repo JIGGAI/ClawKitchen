@@ -14,10 +14,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
 
-      - run: npm ci
+      - run: npm ci --include=dev
 
       - name: Require tests when src/lib changes
         if: github.event_name == 'pull_request'
@@ -31,11 +31,8 @@ jobs:
 
       - run: npm run lint && npm run coverage
 
-      - name: Build and verify OpenClaw runtime package
-        run: npm run build:plugin && npm run verify:runtime-package
-
-      - name: Build (Next.js)
-        run: npm run build
+      - name: Build Next before verifying actual runtime archive
+        run: npm run build && npm run verify:runtime-package
 
       - name: Check for code duplication (jscpd)
         run: npm run dup:check
