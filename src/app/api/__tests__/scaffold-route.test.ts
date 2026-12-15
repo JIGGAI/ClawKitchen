@@ -70,8 +70,11 @@ describe("api scaffold route", () => {
     expect(json.args).toContain("--team-id");
   });
 
-  it("returns 500 when runOpenClaw throws", async () => {
-    vi.mocked(runOpenClaw).mockRejectedValue(new Error("Command failed"));
+  it("returns 500 when scaffold execution throws", async () => {
+    vi.mocked(runOpenClaw).mockImplementation(async args => {
+      if (args[1] === "scaffold") throw new Error("Command failed");
+      return { ok: true, exitCode: 0, stdout: "[]", stderr: "" };
+    });
 
     const res = await POST(
       new Request("https://test", {
@@ -93,6 +96,50 @@ describe("api scaffold route", () => {
     expect(res.status).toBe(200);
     expect(runOpenClaw).toHaveBeenCalledWith(["recipes", "scaffold-team", "customer-support-team", "--team-id", "new-team", "--cron-installation", mode], { signal: expect.any(AbortSignal) });
     expect(vi.mocked(runOpenClaw).mock.calls.some(([args]) => args[0] === "config")).toBe(false);
+  });
+
+  describe.each(["team", "agent"])("%s discovery preflight", (kind) => {
+    const malformed = ["not json", "{}", "null", '"inventory"', "[null]", "[{}]", "[17]", '["bad"]', '[{"id":null}]', '[{"id":""}]', '[{"id":"   "}]', '[{"id":17}]', '[{"id":"valid"},{}]', '[{"id":"new-id"},{}]'];
+    it.each(["recipes", "agents"])("blocks malformed %s inventory before writes", async (inventory) => {
+      for (const stdout of malformed) {
+        vi.mocked(runOpenClaw).mockClear().mockImplementation(async args => ({
+          ok: true, exitCode: 0, stdout: args[0] === inventory && args[1] === "list" ? stdout : "[]", stderr: "",
+        }));
+        const res = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({
+          kind, recipeId: "source", teamId: "new-id", agentId: "new-id",
+        }) }));
+        expect(res.status, stdout).toBe(503);
+        expect(await res.json()).toMatchObject({ ok: false, error: expect.stringContaining("Restore discovery") });
+        expect(vi.mocked(runOpenClaw).mock.calls.every(([args]) => ["list", "show"].includes(args[1]))).toBe(true);
+        expect(fs.mkdir).not.toHaveBeenCalled();
+        expect(fs.writeFile).not.toHaveBeenCalled();
+      }
+    });
+    it.each(["failed", "thrown"])("blocks %s recipe discovery before writes", async (failure) => {
+      vi.mocked(runOpenClaw).mockImplementation(async args => {
+        if (args[0] === "recipes" && args[1] === "list") {
+          if (failure === "thrown") throw new Error("offline");
+          return { ok: false, exitCode: 1, stdout: "[]", stderr: "offline" };
+        }
+        return { ok: true, exitCode: 0, stdout: "[]", stderr: "" };
+      });
+      const res = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({
+        kind, recipeId: "source", teamId: "new-id", agentId: "new-id",
+      }) }));
+      expect(res.status).toBe(503);
+      expect(vi.mocked(runOpenClaw).mock.calls.every(([args]) => ["list", "show"].includes(args[1]))).toBe(true);
+      expect(fs.mkdir).not.toHaveBeenCalled();
+      expect(fs.writeFile).not.toHaveBeenCalled();
+    });
+    it("rejects a valid recipe collision", async () => {
+      vi.mocked(runOpenClaw).mockResolvedValue({ ok: true, exitCode: 0, stdout: '[{"id":"new-id"}]', stderr: "" });
+      const res = await POST(new Request("https://test", { method: "POST", body: JSON.stringify({
+        kind, recipeId: "source", teamId: "new-id", agentId: "new-id",
+      }) }));
+      expect(res.status).toBe(409);
+      expect(fs.writeFile).not.toHaveBeenCalled();
+      expect(vi.mocked(runOpenClaw).mock.calls.every(([args]) => ["list", "show"].includes(args[1]))).toBe(true);
+    });
   });
 
   it("persists team provenance on team scaffold", async () => {

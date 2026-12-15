@@ -12,8 +12,21 @@ function teamDirFromTeamId(baseWorkspace: string, teamId: string) {
   return path.resolve(baseWorkspace, "..", `workspace-${teamId}`);
 }
 
-function unavailablePreflight() {
+export function unavailablePreflight() {
   return NextResponse.json({ ok: false, error: "Cannot verify existing team/agent state. Restore discovery before creating or retrying." }, { status: 503 });
+}
+
+// Validate the entire inventory before using any row for collision checks.
+export function parseInventoryIds(stdout: string): string[] {
+  const rows: unknown = JSON.parse(stdout);
+  if (!Array.isArray(rows)) throw new Error("Invalid discovery inventory");
+  return rows.map((row: unknown) => {
+    if (!row || typeof row !== "object" || Array.isArray(row) ||
+        !("id" in row) || typeof row.id !== "string" || !row.id.trim()) {
+      throw new Error("Invalid discovery inventory row");
+    }
+    return row.id.trim();
+  });
 }
 
 export async function validateAgentId(
@@ -30,8 +43,8 @@ export async function validateAgentId(
   const agentsRes = await runOpenClaw(["agents", "list", "--json"]);
   if (!agentsRes.ok) return unavailablePreflight();
   try {
-    const agents = JSON.parse(agentsRes.stdout) as Array<{ id?: unknown }>;
-    const exists = agents.some((a) => String(a.id ?? "").trim() === agentId);
+    const agents = parseInventoryIds(agentsRes.stdout);
+    const exists = agents.includes(agentId);
     if (exists) {
       return NextResponse.json(
         { ok: false, error: `Agent already exists: ${agentId}. Choose a new id or enable overwrite.` },
@@ -77,8 +90,8 @@ export async function validateTeamId(
   const agentsRes = await runOpenClaw(["agents", "list", "--json"]);
   if (!agentsRes.ok) return unavailablePreflight();
   try {
-    const agents = JSON.parse(agentsRes.stdout) as Array<{ id?: unknown }>;
-    const hasAgents = agents.some((a) => String(a.id ?? "").startsWith(`${teamId}-`));
+    const agents = parseInventoryIds(agentsRes.stdout);
+    const hasAgents = agents.some((id) => id.startsWith(`${teamId}-`));
     if (hasAgents) {
       return NextResponse.json(
         { ok: false, error: `Team agents already exist for team: ${teamId}. Choose a new id or enable overwrite.` },

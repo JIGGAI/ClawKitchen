@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { runOpenClaw } from "@/lib/openclaw";
 import { buildScaffoldArgs } from "@/lib/scaffold";
 import {
+  parseInventoryIds,
+  unavailablePreflight,
   validateAgentId,
   validateTeamId,
   persistTeamProvenance,
@@ -26,14 +28,13 @@ function sha256(text: string) {
   return crypto.createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-async function getRecipeIds(): Promise<Set<string>> {
-  const recipesRes = await runOpenClaw(["recipes", "list"]);
-  if (!recipesRes.ok) return new Set();
+async function getRecipeIds(): Promise<Set<string> | null> {
   try {
-    const recipes = JSON.parse(recipesRes.stdout) as Array<{ id?: unknown }>;
-    return new Set(recipes.map((r) => String(r.id ?? "").trim()).filter(Boolean));
+    const recipesRes = await runOpenClaw(["recipes", "list"]);
+    if (!recipesRes.ok) return null;
+    return new Set(parseInventoryIds(recipesRes.stdout));
   } catch {
-    return new Set();
+    return null;
   }
 }
 
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
   try {
     if (!body.overwrite && !body.allowExisting) {
       const recipeIds = await getRecipeIds();
+      if (recipeIds === null) return unavailablePreflight();
       if (body.kind === "agent") {
         const agentId = String(body.agentId ?? "").trim();
         const err = await validateAgentId(agentId, recipeIds);
