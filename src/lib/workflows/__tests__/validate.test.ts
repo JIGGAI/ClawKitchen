@@ -3,7 +3,7 @@ import { validateWorkflowFileV1 } from "../validate";
 
 describe("lib/workflows validate", () => {
   const validWorkflow = {
-    schema: "clawkitchen.workflow.v1",
+    schema: "clawkitchen.workflow.v1" as const,
     id: "test-wf",
     name: "Test workflow",
     nodes: [

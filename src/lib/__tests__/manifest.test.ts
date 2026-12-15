@@ -6,7 +6,7 @@ import path from "node:path";
 // Mock fs to control manifest file reads
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, default: { ...actual.default, readFile: vi.fn(), stat: vi.fn() } };
+  return { ...actual, default: { ...actual, readFile: vi.fn(), stat: vi.fn() } };
 });
 
 // Mock openclaw to prevent real subprocess calls from triggerManifestRegeneration

@@ -10,7 +10,7 @@ import { parseTeamRoleWorkspace } from "@/lib/agent-workspace";
 describe("api agents skills install route", () => {
   beforeEach(() => {
     vi.mocked(runOpenClaw).mockReset();
-    vi.mocked(parseTeamRoleWorkspace).mockReturnValue({ kind: "agent" as const });
+    vi.mocked(parseTeamRoleWorkspace).mockReturnValue({ kind: "other" as const });
   });
 
   it("returns 400 when agentId missing", async () => {
@@ -82,6 +82,8 @@ describe("api agents skills install route", () => {
     vi.mocked(parseTeamRoleWorkspace).mockReturnValue({
       kind: "teamRole" as const,
       teamId: "team1",
+      teamDir: "workspace-team1",
+      roleDir: "workspace-team1/roles/lead",
       role: "lead",
     });
 

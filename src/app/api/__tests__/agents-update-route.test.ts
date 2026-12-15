@@ -72,14 +72,14 @@ describe("api agents update route", () => {
 
     expect(gatewayConfigPatch).toHaveBeenCalled();
     const [patch] = vi.mocked(gatewayConfigPatch).mock.calls[0];
-    expect(patch.agents.list[0].workspace).toBe("/new/ws");
-    expect(patch.agents.list[0].model).toBe("gpt-4o");
-    expect(patch.agents.list[0].identity).toMatchObject({
+    expect(patch).toHaveProperty("agents.list.0.workspace", "/new/ws");
+    expect(patch).toHaveProperty("agents.list.0.model", "gpt-4o");
+    expect(patch).toHaveProperty("agents.list.0.identity", expect.objectContaining({
       name: "New Name",
       theme: "dark",
       emoji: "🤖",
       avatar: "x",
-    });
+    }));
   });
 
   it("finds agent case-insensitively", async () => {

@@ -163,7 +163,7 @@ describe("scaffold helpers", () => {
       
       // Find the call that writes team.json (not the recipe file update)
       const writeFileArgs = vi.mocked(fs.writeFile).mock.calls;
-      const teamJsonCall = writeFileArgs.find(call => call[0].includes("team.json"));
+      const teamJsonCall = writeFileArgs.find(call => typeof call[0] === "string" && call[0].includes("team.json"));
       expect(teamJsonCall).toBeTruthy();
       expect(teamJsonCall![1]).toContain("team1");
       expect(teamJsonCall![1]).toContain("recipe1");

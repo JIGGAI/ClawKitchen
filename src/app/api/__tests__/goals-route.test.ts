@@ -26,7 +26,7 @@ describe("api goals route", () => {
   describe("GET /api/goals", () => {
     it("returns goals when listGoals succeeds", async () => {
       vi.mocked(listGoals).mockResolvedValue([
-        { id: "g1", frontmatter: { id: "g1", title: "Goal 1" }, body: "", raw: "" },
+        { id: "g1", title: "Goal 1", status: "planned", tags: [], teams: [], updatedAt: "2026-01-01T00:00:00Z", filename: "g1.md" },
       ]);
       const res = await GET();
       expect(res.status).toBe(200);
@@ -54,8 +54,7 @@ describe("api goals route", () => {
 
     it("returns goal when writeGoal succeeds", async () => {
       vi.mocked(writeGoal).mockResolvedValue({
-        frontmatter: { id: "g1", title: "G1" },
-        body: "",
+        frontmatter: { status: "planned", tags: [], teams: [], updatedAt: "2026-01-01T00:00:00Z", id: "g1", title: "G1" },
         raw: "",
       });
       const res = await POST(
@@ -73,8 +72,7 @@ describe("api goals route", () => {
   describe("GET /api/goals/[id]", () => {
     it("returns goal when found", async () => {
       vi.mocked(readGoal).mockResolvedValue({
-        id: "g1",
-        frontmatter: { id: "g1", title: "G1" },
+        frontmatter: { status: "planned", tags: [], teams: [], updatedAt: "2026-01-01T00:00:00Z", id: "g1", title: "G1" },
         body: "body",
         raw: "raw",
       });
@@ -119,8 +117,7 @@ describe("api goals route", () => {
 
     it("returns goal when writeGoal succeeds", async () => {
       vi.mocked(writeGoal).mockResolvedValue({
-        frontmatter: { id: "g1", title: "Updated" },
-        body: "",
+        frontmatter: { status: "planned", tags: [], teams: [], updatedAt: "2026-01-01T00:00:00Z", id: "g1", title: "Updated" },
         raw: "",
       });
       const res = await PUT(
@@ -164,7 +161,7 @@ describe("api goals route", () => {
     });
 
     it("returns 404 when delete returns ok false", async () => {
-      vi.mocked(deleteGoal).mockResolvedValue({ ok: false });
+      vi.mocked(deleteGoal).mockResolvedValue({ ok: false, reason: "not_found" });
       const res = await DELETE(new Request("https://test"), { params: Promise.resolve({ id: "g1" }) });
       expect(res.status).toBe(404);
     });

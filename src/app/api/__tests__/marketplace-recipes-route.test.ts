@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { GET } from "../marketplace/recipes/route";
 import { GET as GET_SLUG } from "../marketplace/recipes/[slug]/route";
@@ -36,7 +37,7 @@ describe("api marketplace recipes route", () => {
       });
       vi.mocked(search).mockImplementation((recipes) => recipes);
 
-      const res = await GET(new Request("https://test/api/marketplace/recipes"));
+      const res = await GET(new NextRequest("https://test/api/marketplace/recipes"));
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.ok).toBe(true);
@@ -53,7 +54,7 @@ describe("api marketplace recipes route", () => {
       });
       vi.mocked(search).mockReturnValue([sampleRecipe]);
 
-      const res = await GET(new Request("https://test/api/marketplace/recipes?q=agent"));
+      const res = await GET(new NextRequest("https://test/api/marketplace/recipes?q=agent"));
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.ok).toBe(true);
@@ -63,7 +64,7 @@ describe("api marketplace recipes route", () => {
     it("returns 500 when loadRegistry throws", async () => {
       vi.mocked(loadRegistry).mockRejectedValue(new Error("Registry error"));
 
-      const res = await GET(new Request("https://test/api/marketplace/recipes"));
+      const res = await GET(new NextRequest("https://test/api/marketplace/recipes"));
       expect(res.status).toBe(500);
       const json = await res.json();
       expect(json.ok).toBe(false);
@@ -81,7 +82,7 @@ describe("api marketplace recipes route", () => {
       vi.mocked(getBySlug).mockReturnValue(sampleRecipe);
 
       const res = await GET_SLUG(
-        new Request("https://test"),
+        new NextRequest("https://test"),
         { params: Promise.resolve({ slug: "my-agent" }) }
       );
       expect(res.status).toBe(200);
@@ -99,7 +100,7 @@ describe("api marketplace recipes route", () => {
       vi.mocked(getBySlug).mockReturnValue(null);
 
       const res = await GET_SLUG(
-        new Request("https://test"),
+        new NextRequest("https://test"),
         { params: Promise.resolve({ slug: "missing" }) }
       );
       expect(res.status).toBe(404);
@@ -112,7 +113,7 @@ describe("api marketplace recipes route", () => {
       vi.mocked(loadRegistry).mockRejectedValue(new Error("Load failed"));
 
       const res = await GET_SLUG(
-        new Request("https://test"),
+        new NextRequest("https://test"),
         { params: Promise.resolve({ slug: "any" }) }
       );
       expect(res.status).toBe(500);

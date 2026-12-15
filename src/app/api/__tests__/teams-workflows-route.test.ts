@@ -36,7 +36,7 @@ describe("api teams workflows route", () => {
   });
 
   it("GET returns 200 with workflow when id provided", async () => {
-    const wf = { id: "wf1", name: "Test", nodes: [], edges: [] };
+    const wf = { schema: "clawkitchen.workflow.v1" as const, id: "wf1", name: "Test", nodes: [], edges: [] };
     vi.mocked(readWorkflow).mockResolvedValue({ ok: true, path: "/home/test/wf1.workflow.json", workflow: wf });
     const res = await GET(new Request("https://test?teamId=team1&id=wf1"));
     expect(res.status).toBe(200);
@@ -71,7 +71,7 @@ describe("api teams workflows route", () => {
   });
 
   it("POST returns 200 when workflow valid", async () => {
-    const wf = { id: "wf1", name: "Test", nodes: [], edges: [] };
+    const wf = { schema: "clawkitchen.workflow.v1" as const, id: "wf1", name: "Test", nodes: [], edges: [] };
     vi.mocked(writeWorkflow).mockResolvedValue({ ok: true, path: "/home/test/wf1.workflow.json" });
     const res = await POST(
       new Request("https://test", {

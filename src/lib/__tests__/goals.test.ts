@@ -14,10 +14,15 @@ import {
 } from "../goals";
 import { getWorkspaceGoalsDir } from "@/lib/paths";
 
+// These callers use the filename-returning readdir overload, not Dirent output.
+const { readdirMock } = vi.hoisted(() => ({
+  readdirMock: vi.fn<(path: import("node:fs").PathLike) => Promise<string[]>>(),
+}));
+
 vi.mock("node:fs/promises", () => ({
   default: {
     mkdir: vi.fn(),
-    readdir: vi.fn(),
+    readdir: readdirMock,
     readFile: vi.fn(),
     writeFile: vi.fn(),
     unlink: vi.fn(),
@@ -153,7 +158,7 @@ Body`;
     });
 
     it("returns sorted goals", async () => {
-      vi.mocked(fs.readdir).mockResolvedValue(["goal-b.md", "goal-a.md"]);
+      readdirMock.mockResolvedValue(["goal-b.md", "goal-a.md"]);
       vi.mocked(fs.readFile)
         .mockResolvedValueOnce(`---
 id: goal-b
@@ -183,7 +188,7 @@ Body A`);
     });
 
     it("returns empty array when no files", async () => {
-      vi.mocked(fs.readdir).mockResolvedValue([]);
+      readdirMock.mockResolvedValue([]);
       const result = await listGoals();
       expect(result).toEqual([]);
     });

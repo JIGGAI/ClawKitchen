@@ -9,9 +9,14 @@ import {
 } from "../tickets";
 import fs from "node:fs/promises";
 
+// These callers use the filename-returning readdir overload, not Dirent output.
+const { readdirMock } = vi.hoisted(() => ({
+  readdirMock: vi.fn<(path: import("node:fs").PathLike) => Promise<string[]>>(),
+}));
+
 vi.mock("node:fs/promises", () => ({
   default: {
-    readdir: vi.fn(),
+    readdir: readdirMock,
     readFile: vi.fn(),
     stat: vi.fn(),
   },
@@ -65,13 +70,13 @@ describe("tickets", () => {
 
   describe("listTickets", () => {
     beforeEach(() => {
-      vi.mocked(fs.readdir).mockReset();
+      readdirMock.mockReset();
       vi.mocked(fs.readFile).mockReset();
       vi.mocked(fs.stat).mockReset();
     });
 
     it("returns tickets from all stages", async () => {
-      vi.mocked(fs.readdir)
+      readdirMock
         .mockResolvedValueOnce(["0033-fix-login.md"])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
@@ -93,7 +98,7 @@ describe("tickets", () => {
     });
 
     it("skips stages that throw", async () => {
-      vi.mocked(fs.readdir)
+      readdirMock
         .mockRejectedValueOnce(new Error("no dir"))
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
@@ -104,7 +109,7 @@ describe("tickets", () => {
     });
 
     it("skips non-md files", async () => {
-      vi.mocked(fs.readdir)
+      readdirMock
         .mockResolvedValueOnce(["0033-a.md", "readme.txt"])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
@@ -124,16 +129,16 @@ describe("tickets", () => {
 
   describe("discoverTeamIds", () => {
     beforeEach(() => {
-      vi.mocked(fs.readdir).mockReset();
+      readdirMock.mockReset();
     });
 
     it("hides runtime attestation workspace from discovered teams", async () => {
-      vi.mocked(fs.readdir).mockResolvedValue([
+      readdirMock.mockResolvedValue([
         "workspace-dev",
         "workspace-attestations",
         "workspace-claw-marketing-team",
         "random",
-      ] as unknown as Awaited<ReturnType<typeof fs.readdir>>);
+      ]);
 
       const result = await discoverTeamIds();
 
@@ -143,7 +148,7 @@ describe("tickets", () => {
 
   describe("getTicketMarkdown", () => {
     beforeEach(() => {
-      vi.mocked(fs.readdir)
+      readdirMock
         .mockResolvedValueOnce(["0033-fix.md"])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
@@ -171,7 +176,7 @@ describe("tickets", () => {
     });
 
     it("returns null when not found", async () => {
-      vi.mocked(fs.readdir).mockReset().mockResolvedValue([]);
+      readdirMock.mockReset().mockResolvedValue([]);
       const result = await getTicketMarkdown("dev", "9999");
       expect(result).toBeNull();
     });
