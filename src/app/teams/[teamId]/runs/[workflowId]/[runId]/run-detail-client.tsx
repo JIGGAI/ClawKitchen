@@ -53,7 +53,7 @@ export default function RunDetailClient({
 
   // nodeId is not unique (a workflow can execute the same node multiple times).
   // Use timeline index for stable selection.
-  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const [manualSelectedIdx, setSelectedIdx] = useState<number>(0);
   // Track whether the user has manually picked a node. Until they do, we
   // auto-follow the current running/waiting step so the timeline panel
   // always shows what's actively happening.
@@ -78,12 +78,8 @@ export default function RunDetailClient({
   }, [nodes]);
   const activeNode = activeIdx >= 0 ? nodes[activeIdx] : undefined;
 
-  // Auto-follow the active node until the user clicks something else.
-  useEffect(() => {
-    if (!userSelected && activeIdx >= 0) {
-      setSelectedIdx(activeIdx);
-    }
-  }, [activeIdx, userSelected]);
+  // Follow current activity directly; only manual selection needs state.
+  const selectedIdx = !userSelected && activeIdx >= 0 ? activeIdx : manualSelectedIdx;
 
   const selectedNode: WorkflowRunNodeResultV1 | undefined = useMemo(
     () => (nodes.length ? nodes[Math.min(Math.max(0, selectedIdx), nodes.length - 1)] : undefined),

@@ -33,7 +33,7 @@ for (const field of ['package', 'plugin', 'name']) test('reject actual packed ' 
   if (field === 'name') archivePkg.name = '@test/wrong';
   writeFileSync(path.join(packed, 'package.json'), JSON.stringify(archivePkg));
   writeFileSync(path.join(packed, 'openclaw.plugin.json'), JSON.stringify(archivePlugin));
-  execFileSync('tar', ['-czf', 'fixture.tgz', 'package'], { cwd: root });
+  execFileSync('/usr/bin/tar', ['-czf', 'fixture.tgz', 'package'], { cwd: root });
   const result = spawnSync(process.execPath, [verifier, 'fixture.tgz'], { cwd: root, env: { ...process.env, RELEASE_VERSION: '1.2.3' }, encoding: 'utf8' });
   assert.notEqual(result.status, 0); assert.match(result.stderr, /Packed version.name mismatch/);
 }));

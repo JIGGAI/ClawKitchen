@@ -29,5 +29,8 @@ Temporary tracked-source copy, fresh npm ci --include=dev --ignore-scripts, nati
 
 - Vitest: 103 files / 713 tests passed.
 - Plugin esbuild bundle: passed.
-- Next 16.5.2 compilation passed, but full production build is **blocked** at TypeScript checking by test-fixture errors: e.g. src/app/api/__tests__/agents-skills-install-route.test.ts:13 uses kind=agent outside the declared union, and goals fixtures omit required fields. No type-check bypass added. Unit tests/compilation do not establish a successful release build.
+- The test-fixture TypeScript blocker was fixed in test-only commit `d4e3c70`; `tsc --noEmit` now passes, without a type-check bypass.
+- Local combined-tree validation: 103 Vitest files / 749 tests passed (`NODE_ENV=test`); `tsc --noEmit` passed; release-version regressions passed 13/13. Focused SettingsClient/AppShell checks passed 3/3 using a temporary Vitest config to include the normally excluded component tests.
+- Upgraded ESLint checks now pass with zero errors (118 non-blocking warnings). Derived validation/selection is computed during render, route-scoped editor/tree state resets through keys, and settings options keep stable component identity. Narrow, documented effect-rule exceptions retain existing network request/loading semantics and URL hydration ordering; no global rule downgrade was added.
+- The complete production release gate is **pending** rerun on the final combined commits. Unit tests, lint, and TypeScript checks alone do not establish a successful release build.
 - Packed-artifact/consumer checks remain separate release gates.

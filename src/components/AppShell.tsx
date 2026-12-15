@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { selectTeam, useSelectedTeamId } from "@/lib/selected-team";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { fetchJson } from "@/lib/fetch-json";
@@ -10,6 +10,21 @@ import { ToastProvider } from "@/components/ToastProvider";
 
 // Pages that read ?team= — the nav carries the selected team to these.
 const TEAM_SCOPED_ROUTES = ["/dashboard", "/tickets", "/goals", "/cron-jobs", "/workflows"];
+
+const serverSnapshot = () => false;
+const COLLAPSED_EVENT = "ck-leftnav-collapsed-changed";
+function readCollapsed() {
+  try { return localStorage.getItem("ck-leftnav-collapsed") === "1"; }
+  catch { return false; }
+}
+function subscribeCollapsed(notify: () => void) {
+  window.addEventListener("storage", notify);
+  window.addEventListener(COLLAPSED_EVENT, notify);
+  return () => {
+    window.removeEventListener("storage", notify);
+    window.removeEventListener(COLLAPSED_EVENT, notify);
+  };
+}
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -127,6 +142,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+    // URL preference must reach the shared store before enabling URL synchronization.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time external-store hydration ordering
     setHydrated(true);
   }, []);
 
@@ -144,31 +161,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (teamIdFromPath && teamIdFromPath !== storedTeamId) selectTeam(teamIdFromPath);
   }, [teamIdFromPath, storedTeamId]);
 
-  const [collapsed, setCollapsed] = useState(false);
-
-  // Avoid hydration mismatch: render un-collapsed on the server, then sync from localStorage after mount.
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem("ck-leftnav-collapsed");
-       
-      setCollapsed(v === "1");
-    } catch {
-      // ignore
-    }
-  }, []);
-
-
+  // Browser storage is an external store; the server snapshot stays expanded.
+  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, serverSnapshot);
 
   function toggleCollapsed() {
-    setCollapsed((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("ck-leftnav-collapsed", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    try {
+      localStorage.setItem("ck-leftnav-collapsed", collapsed ? "0" : "1");
+      window.dispatchEvent(new Event(COLLAPSED_EVENT));
+    } catch {
+      // Storage may be unavailable in restricted browser contexts.
+    }
   }
 
   // Minimal team list (for switcher). Try manifest first, fall back to /api/agents.

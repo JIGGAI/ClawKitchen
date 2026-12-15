@@ -41,6 +41,8 @@ export default function GoalEditor({ goalId }: { goalId: string }) {
   }, [goalId, setTitle, setStatus, setTagsRaw, setTeamsRaw, setBody]);
 
   useEffect(() => {
+    // This effect starts an external request; loading/error state belongs to that request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- request lifecycle, not derived render state
     void loadGoal();
   }, [loadGoal]);
 

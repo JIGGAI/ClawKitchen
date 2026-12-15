@@ -226,13 +226,9 @@ export default function AgentEditor({ agentId, returnTo, onClose }: { agentId: s
     const target = exists ? fileName : fallback;
     if (!target) return;
 
-    if (target !== fileName) {
-      setFileName(target);
-      setFileContent("");
-    }
-
-    if (!fileContent) {
-      onLoadAgentFile(target);
+    if (target !== fileName || !fileContent) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- entering the tab starts a file request and its loading state
+      void onLoadAgentFile(target);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Load file when entering Files tab; onLoadAgentFile and fileContent intentionally omitted.
   }, [activeTab, agentId, agentFiles.length]);

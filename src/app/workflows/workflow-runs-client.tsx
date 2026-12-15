@@ -375,6 +375,7 @@ export default function WorkflowRunsClient({
   }, [team, limit, filters, q]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- setters run after awaited network I/O (including async rejection)
     void load();
     const timer = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(timer);

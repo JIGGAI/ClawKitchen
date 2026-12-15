@@ -118,6 +118,8 @@ export default function RunDeliverables({
   // Initial fetch
   useEffect(() => {
     initialLoadDone.current = false;
+    // This effect starts an external request; loading/error state belongs to that request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- request lifecycle, not derived render state
     fetchDeliverables(true).then(() => { initialLoadDone.current = true; });
   }, [fetchDeliverables]);
 
