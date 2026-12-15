@@ -42,7 +42,7 @@ describe("api scaffold route", () => {
     const json = await res.json();
     expect(json.ok).toBe(true);
     expect(json.args).toEqual(["recipes", "scaffold", "my-agent"]);
-    expect(runOpenClaw).toHaveBeenCalledWith(["recipes", "scaffold", "my-agent"]);
+    expect(runOpenClaw).toHaveBeenCalledWith(["recipes", "scaffold", "my-agent"], { signal: expect.any(AbortSignal) });
   });
 
   it("returns ok on team scaffold success", async () => {
@@ -91,7 +91,7 @@ describe("api scaffold route", () => {
       kind: "team", recipeId: "customer-support-team", teamId: "new-team", cronInstallChoice: choice,
     }) }));
     expect(res.status).toBe(200);
-    expect(runOpenClaw).toHaveBeenCalledWith(["recipes", "scaffold-team", "customer-support-team", "--team-id", "new-team", "--cron-installation", mode]);
+    expect(runOpenClaw).toHaveBeenCalledWith(["recipes", "scaffold-team", "customer-support-team", "--team-id", "new-team", "--cron-installation", mode], { signal: expect.any(AbortSignal) });
     expect(vi.mocked(runOpenClaw).mock.calls.some(([args]) => args[0] === "config")).toBe(false);
   });
 

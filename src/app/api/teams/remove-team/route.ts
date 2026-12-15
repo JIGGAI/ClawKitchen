@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     }
     const args = ["recipes", "remove-team", "--team-id", teamId, "--yes", "--json"];
     if (body.includeAmbiguous) args.push("--include-ambiguous");
-    const res = await runOpenClaw(args).finally(() => {
+    const res = await runOpenClaw(args, { signal: req.signal }).finally(() => {
       // A failed command may still have removed jobs or changed configuration.
       invalidateOpenClawCache(["agents", "list"], ["recipes", "list"], ["cron"]);
     });

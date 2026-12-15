@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const result = await runOpenClaw(args).finally(() => {
+    const result = await runOpenClaw(args, { signal: req.signal }).finally(() => {
       // Even a failed command can have written agents/recipes or removed cron jobs.
       invalidateOpenClawCache(["agents", "list"], ["recipes", "list"], ["cron"]);
     });

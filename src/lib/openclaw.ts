@@ -1,6 +1,7 @@
 import { getKitchenApi } from "@/lib/kitchen-api";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { runOwnedProcess } from "@/lib/owned-process";
 
 const execFileAsync = promisify(execFile);
 
@@ -67,14 +68,11 @@ function sanitizeStdout(raw: string): string {
   return raw;
 }
 
-async function runOpenClawLocal(args: string[], options: { sanitizeStdout?: boolean; requireShellFree?: boolean } = {}): Promise<OpenClawExecResult> {
+async function runOpenClawLocal(args: string[], options: { sanitizeStdout?: boolean } = {}): Promise<OpenClawExecResult> {
   const { sanitizeStdout: shouldSanitize = true } = options;
   
   try {
     const isWindows = process.platform === "win32";
-    if (isWindows && options.requireShellFree) {
-      throw new Error("Lifecycle commands require a shell-free OpenClaw launcher; Windows lifecycle execution is not supported yet.");
-    }
     const res = await execFileAsync("openclaw", args, {
       timeout: 120000,
       windowsHide: true,
@@ -156,7 +154,7 @@ export async function runOpenClawRaw(args: string[]): Promise<OpenClawExecResult
   return runOpenClawLocal(args, { sanitizeStdout: false });
 }
 
-export async function runOpenClaw(args: string[]): Promise<OpenClawExecResult> {
+export async function runOpenClaw(args: string[], options: { signal?: AbortSignal } = {}): Promise<OpenClawExecResult> {
   // In some Kitchen runtime contexts, `api.runtime.system.runCommandWithTimeout`
   // is executed with a restricted allowlist that does not include the `cron` tool,
   // causing `openclaw cron ...` to fail with "Tool not available: cron".
@@ -179,9 +177,11 @@ export async function runOpenClaw(args: string[]): Promise<OpenClawExecResult> {
 
   // Lifecycle commands write config then call gateway services. A generation-scoped
   // runtime command lease can block the very reload they need to finish.
-  // Execute independently, as cron routes already do; retain the same timeout.
+  // Own a POSIX process group independently, with deadline/cancellation cleanup.
+  // An HTTP error or abort does not imply no writes: this is not a transaction.
   if (args[0] === "recipes" && ["scaffold", "scaffold-team", "remove-team"].includes(args[1])) {
-    return runOpenClawLocal(args, { requireShellFree: true });
+    const result = await runOwnedProcess("openclaw", args, { timeoutMs: 120000, signal: options.signal });
+    return { ...result, stdout: result.ok ? sanitizeStdout(result.stdout) : result.stdout };
   }
 
   const api = getKitchenApi();
