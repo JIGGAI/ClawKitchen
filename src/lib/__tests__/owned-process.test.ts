@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { buildSync } from "esbuild";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runOwnedProcess, shutdownOwnedProcesses } from "../owned-process";
@@ -53,19 +55,20 @@ describe.skipIf(process.platform === "win32")("actual isolated POSIX child + gra
     expect(result.ok).toBe(false);
     expect(result.stderr).toContain("deadline");
     expect(result.stderr).toContain("Writes may have partially completed");
-    await until(() => !running(child) && !running(grandchild));
+    expect(running(child)).toBe(false);
+    expect(running(grandchild)).toBe(false);
     const size = existsSync(f.heartbeat) ? readFileSync(f.heartbeat).length : 0;
     await sleep(80);
     expect(existsSync(f.heartbeat) ? readFileSync(f.heartbeat).length : 0).toBe(size);
   });
-  it("does not resolve on leader close while a pipe-independent stubborn descendant survives", async () => {
+  it.each(Array.from({ length: 15 }, (_, i) => i))("confirms pipe-independent stubborn descendant termination at result boundary (probe %i)", async () => {
     const f = fixture(true, true);
     const resultPromise = runOwnedProcess(process.execPath, ["-e", f.script], { timeoutMs: 2000, killGraceMs: 180 });
     await until(() => existsSync(f.ready));
     const grandchild = Number(readFileSync(f.ready, "utf8")); pids.add(grandchild);
     const result = await resultPromise;
     expect(result.ok).toBe(true);
-    await until(() => !running(grandchild));
+    expect(running(grandchild)).toBe(false);
   });
   it("cancels an active group, retains diagnostics, and waits for escalation", async () => {
     const f = fixture(true);
@@ -76,7 +79,7 @@ describe.skipIf(process.platform === "win32")("actual isolated POSIX child + gra
     controller.abort();
     const result = await resultPromise;
     expect(result.ok).toBe(false); expect(result.stderr).toContain("cancelled");
-    await until(() => !running(grandchild));
+    expect(running(grandchild)).toBe(false);
   });
   it("does not launch after an already aborted request", async () => {
     const controller = new AbortController(); controller.abort();
@@ -99,6 +102,58 @@ describe.skipIf(process.platform === "win32")("actual isolated POSIX child + gra
     try { expect((await runOwnedProcess("/not-a-real-command", [])).stderr).toContain("Windows"); }
     finally { Object.defineProperty(process, "platform", { value: platform }); }
   });
+  it.each(["SIGTERM", "SIGINT"] as const)("actual %s hook drains before isolated host exits", async (signal) => {
+    const f = fixture(true);
+    const dir = path.dirname(f.ready);
+    const modulePath = path.join(dir, "owner.cjs");
+    buildSync({ entryPoints: [path.resolve("src/lib/owned-process.ts")], outfile: modulePath, bundle: true, platform: "node", format: "cjs" });
+    const boundary = path.join(dir, "boundary");
+    const script = 'const {runOwnedProcess}=require(' + JSON.stringify(modulePath) + ');const fs=require("node:fs");' +
+      'runOwnedProcess(process.execPath,["-e",' + JSON.stringify(f.script) + '],{killGraceMs:150}).then(r=>{' +
+      'const pid=Number(fs.readFileSync(' + JSON.stringify(f.ready) + ',"utf8"));let live=false;try{process.kill(pid,0);live=true;' +
+      'if(process.platform==="linux")live=fs.readFileSync("/proc/"+pid+"/stat","utf8").split(") ")[1][0]!=="Z";}catch{}' +
+      'fs.writeFileSync(' + JSON.stringify(boundary) + ',JSON.stringify({r,live}));});';
+    const host = spawn(process.execPath, ["-e", script], { stdio: "ignore" });
+    pids.add(host.pid!);
+    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => host.once("exit", (code, signal) => resolve({ code, signal })));
+    await until(() => existsSync(f.ready));
+    const grandchild = Number(readFileSync(f.ready, "utf8")); pids.add(grandchild);
+    host.kill(signal);
+    const result = await exited;
+    expect(result.signal).toBe(signal);
+    expect(running(grandchild)).toBe(false);
+    const atBoundary = JSON.parse(readFileSync(boundary, "utf8"));
+    expect(atBoundary.live).toBe(false);
+    expect(atBoundary.r.stderr).toContain("Host shutdown");
+  });
+
+  it("fails boundedly and retains ownership when termination cannot be confirmed", async () => {
+    const f = fixture(true);
+    const dir = path.dirname(f.ready);
+    const modulePath = path.join(dir, "owner.cjs");
+    buildSync({ entryPoints: [path.resolve("src/lib/owned-process.ts")], outfile: modulePath, bundle: true, platform: "node", format: "cjs" });
+    // Fault injection is confined to a disposable host; real children still run.
+    const report = path.join(dir, "report");
+    const script = 'const realKill=process.kill.bind(process);let probes=0,kills=0;' +
+      'process.kill=(pid,sig)=>{if(pid<0&&sig===0){probes++;throw new Error("inspection denied");}if(pid<0&&sig==="SIGKILL")kills++;return realKill(pid,sig);};' +
+      'const {runOwnedProcess,shutdownOwnedProcesses}=require(' + JSON.stringify(modulePath) + ');' +
+      'runOwnedProcess(process.execPath,["-e",' + JSON.stringify(f.script) + '],{timeoutMs:400,killGraceMs:20,drainTimeoutMs:80}).then(async r=>{' +
+      'let error="";try{await shutdownOwnedProcesses()}catch(e){error=e.message;}' +
+      'require("node:fs").writeFileSync(' + JSON.stringify(report) + ',JSON.stringify({r,error,probes,kills}));});';
+    const harness = path.join(dir, "harness.cjs"); writeFileSync(harness, script);
+    const host = spawn(process.execPath, [harness], { stdio: "ignore" }); pids.add(host.pid!);
+    const exited = new Promise<void>((resolve) => host.once("exit", () => resolve()));
+    await until(() => existsSync(f.ready));
+    pids.add(Number(readFileSync(f.ready, "utf8")));
+    await exited;
+    const result = JSON.parse(readFileSync(report, "utf8"));
+    expect(result.r.ok).toBe(false);
+    expect(result.r.stderr).toContain("Unable to confirm owned process termination before drain deadline");
+    expect(result.r.stderr).toContain("inspection denied");
+    expect(result.error).toContain("Unable to confirm");
+    expect(result.probes).toBeGreaterThan(1);
+    expect(result.kills).toBeGreaterThanOrEqual(2);
+  });
   it("shutdown drains stubborn descendants and rejects new work", async () => {
     const f = fixture(true);
     const resultPromise = runOwnedProcess(process.execPath, ["-e", f.script], { killGraceMs: 150 });
@@ -106,7 +161,7 @@ describe.skipIf(process.platform === "win32")("actual isolated POSIX child + gra
     const grandchild = Number(readFileSync(f.ready, "utf8")); pids.add(grandchild);
     await shutdownOwnedProcesses();
     expect((await resultPromise).stderr).toContain("Host shutdown");
-    await until(() => !running(grandchild));
+    expect(running(grandchild)).toBe(false);
     expect((await runOwnedProcess("/not-a-real-command", [])).stderr).toContain("unavailable");
   });
 });
