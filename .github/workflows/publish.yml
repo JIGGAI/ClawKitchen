@@ -3,56 +3,57 @@ name: Publish
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag to publish (e.g. v0.3.1). If provided, workflow will checkout this tag before publishing."
-        required: false
+      version:
+        description: Reviewed package version to publish from main (no v prefix)
+        required: true
         type: string
-  push:
-    tags:
-      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
-
-      - name: Checkout tag (workflow_dispatch)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Require supported npm and explicit reviewed version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          git checkout "${{ inputs.tag }}"
-
-      # No registry-url: with it, setup-node writes an .npmrc that reads a token from
-      # NODE_AUTH_TOKEN and fills that variable with a placeholder. npm then sends the
-      # placeholder as a token (the registry answers 404) and never tries the OIDC
-      # exchange, which it only does when no token is configured.
-      - name: Setup Node
-        uses: actions/setup-node@v4
+          node --version
+          npm --version
+          node -e 'const v=require("child_process").execSync("npm --version",{encoding:"utf8"}).trim().split(".").map(Number); if(v[0]<11 || (v[0]===11 && (v[1]<5 || (v[1]===5 && v[2]<1)))) throw Error("npm >=11.5.1 required"); if(require("./package.json").version !== process.env.RELEASE_VERSION) throw Error("Reviewed version mismatch")'
+      - run: npm ci --include=dev
+      - name: Isolated tests, build, real pack and import smoke
+        run: node scripts/release-check.mjs
+      - name: Retain reviewed artifact
+        uses: actions/upload-artifact@v4
         with:
-          node-version: "20"
-          cache: "npm"
-
-      # Trusted publishing (OIDC) needs npm 11.5.1 or newer; Node 20 bundles npm 10.
-      # npm 11 is the last major that runs on Node 20 (npm 12 requires Node 22).
-      - name: Update npm for trusted publishing
-        run: npm install -g npm@11 && npm --version
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Test
-        run: npm run test:run
-
-      # No token: npm exchanges the job's OIDC identity (id-token: write above) for a
-      # short-lived credential. The package lists this repository and workflow as a
-      # trusted publisher on npmjs.com; provenance is implied by that exchange.
-      - name: Publish
-        run: npm publish --access public
+          name: npm-package-${{ inputs.version }}
+          path: '*.tgz'
+          if-no-files-found: error
+      - name: Publish exact verified archive with OIDC
+        env:
+          NODE_AUTH_TOKEN: ''
+        run: |
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL" || { echo 'Missing OIDC request URL'; exit 1; }
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" || { echo 'Missing OIDC request credential'; exit 1; }
+          mapfile -t archives < <(find . -maxdepth 1 -name '*.tgz' -type f)
+          test "${#archives[@]}" -eq 1
+          npm publish "${archives[0]}" --access public --provenance --ignore-scripts

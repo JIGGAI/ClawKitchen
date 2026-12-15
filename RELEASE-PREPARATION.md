@@ -1,0 +1,78 @@
+# Reviewed npm release: 0.6.9
+
+## Scope
+Prepared only: no publish, tag, merge, dispatch, gateway restart or live config
+changes. All changes require a reviewed PR. Registry checked 2026-12-15: latest
+0.6.6; 0.6.9 absent (404). Recheck before release; this reserves nothing.
+
+## Artifact gate
+Use Node 24 and npm >=11.5.1. Run npm ci --include=dev, then
+node scripts/release-check.mjs. This runs version checks, lint, tests,
+a full production Next build (including postbuild), and real npm pack verification.
+Prepack builds the plugin and syncs/checks the manifest.
+Next MUST build before pack: prepack alone does not build the web application.
+The verifier extracts the actual tgz, checks versions, entrypoints and assets,
+and imports packed JS with temporary HOME/state/config paths. It prints SHA-256.
+It reuses checkout dependencies: this is NOT a clean consumer install, gateway
+registration, lifecycle integration or proof of OIDC authorization. The existing
+live scaffold-smoke scripts are deliberately not run.
+
+Release artifact workflow is review-only: no version bumps, tags, git writes,
+GitHub releases or announcements. Publish is manual-only on main with an explicit
+version confirmation; it builds, verifies, uploads and publishes the SAME archive
+with scripts disabled. Canary publication is explicitly paused.
+
+## External settings required (not changed here)
+On npmjs.com, @jiggai/kitchen → Settings → Trusted publishing:
+- Provider: GitHub Actions
+- Organization/user: **JIGGAI**
+- Repository: **ClawKitchen** (exact spelling)
+- Workflow filename: **publish.yml** (not a path or release.yml)
+- Environment name: **npm** (matches the job)
+- Allowed actions: enable **npm publish**. Stage-only does not authorize this
+  workflow. Dist-tag management permission is not required.
+
+In GitHub protect environment **npm**, require independent release reviewers,
+prevent self-review where available, and restrict deployments to main. Protect
+main with required PR review/CI. YAML alone DOES NOT configure reviewer protection;
+missing external protection remains a release blocker.
+
+Use GitHub-hosted runners (self-hosted is unsupported). Node 24 meets npm's
+Node >=22.14 requirement; npm >=11.5.1 is checked. Publish gets only contents:read
+and id-token:write; no PAT/NPM_TOKEN is needed. No token/JWT/config dumps or raw
+credential responses are logged.
+
+Current npm docs say newly created connections must publish successfully within
+two days or expire. Connections cannot be edited: inspect and obtain owner
+approval before replacing a mismatch; do not create days before an approved
+release. After successful migration, separately approve restricting traditional
+tokens and revoking obsolete credentials.
+
+## Failure evidence
+Run 47979828271 packed 0.6.8 then failed ENEEDAUTH. PR #437 adds diagnostics,
+not proof of a trust match. Node 20 is replaced with the supported Node 24
+baseline and a non-secret OIDC presence check. Exact external mismatch remains
+unproven; local validation cannot prove authentication. The npm environment
+intentionally requires a matching trusted-publisher setting.
+
+## Approval sequence
+1. Review/merge PR and require green hosted CI; review runtime fixes separately.
+2. Review dependency-audit findings; no automatic audit-fix churn is included.
+3. Owner verifies npm trust and GitHub reviewer protection above.
+4. Explicitly approve publication, then dispatch Publish on main with 0.6.9.
+5. Verify registry version/dist-tag/provenance/integrity and clean consumer install.
+   Tagging, announcements and production installation require separate approval.
+
+Reference checked 2026-12-15: https://docs.npmjs.com/trusted-publishers/
+
+## Local preparation evidence (2026-12-15)
+
+npm ci completed. Lint: 0 errors (116 warnings). Latest observed unit run:
+102 files / 675 tests passed. Production Next build and actual tgz/import
+verification passed in the earlier 668-test run; a final rebuild is required
+after concurrent runtime edits settle.
+Dependency audit reported 29 vulnerabilities (1 low, 9 moderate, 15 high, 4 critical).
+
+Both workflow YAML files and scripts were locally parsed/syntax-checked; all four
+workflow YAML documents parse. Actual GitHub-hosted execution and npm OIDC
+publication remain untested and unauthorized. No audit fixes were applied.

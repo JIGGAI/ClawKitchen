@@ -24,8 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # Manual only; still don't publish from forks (defense-in-depth).
-    if: >-
-      github.repository_owner == 'JIGGAI'
+    if: ${{ false }} # Paused; use reviewed stable release flow.
 
     steps:
       - uses: actions/checkout@v4
