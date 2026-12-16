@@ -49,6 +49,24 @@ Located on the right side when a node is selected:
 2. **Quick add**: Double-click empty canvas space to open node selection dialog
 3. **Copy/paste**: Select existing nodes and use Ctrl+C / Ctrl+V
 
+### Removing Nodes
+1. Select the node on the canvas. A newly placed node is selected automatically.
+2. Click **Remove node** beside its name in the in-canvas inspector, or in the sidebar’s **Node inspector**.
+3. Click **Save** to persist the updated workflow.
+
+Removal also removes every incoming/outgoing connection and clears the selection. Other nodes and connections remain unchanged. Removal is unavailable while saving or starting a run. Start/end nodes follow the existing validation rules: a missing start/end produces a warning, not a removal prohibition.
+
+Keyboard users can focus a canvas node and press Enter or Space to select it, then tab to **Remove node**. There is no global Delete/Backspace shortcut or undo stack; editing text cannot delete a node.
+
+#### Development regression check
+The active editor is `src/app/teams/[teamId]/workflows/[workflowId]/workflows-editor-client.tsx` (not the standalone `WorkflowCanvas.tsx`). Its colocated interaction tests use isolated drafts and mocked API persistence, never real saved workflows:
+
+```sh
+NODE_ENV=test npm run test:run -- "src/app/teams/[teamId]/workflows/[workflowId]/workflows-editor-client.test.tsx"
+```
+
+Use test mode when the shell inherits `NODE_ENV=production`: React’s production build does not provide the `act` API required by component interaction tests.
+
 ### Configuring Nodes
 Select a node to open its properties panel:
 
