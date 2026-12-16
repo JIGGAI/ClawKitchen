@@ -132,7 +132,11 @@ test passed 103 files / 756 tests; lint and duplication checks passed again.
 Tracked plugin bundle was regenerated and is byte-identical; package, both lock
 versions and plugin manifest agree on 0.6.10. No live lifecycle tests were run.
 
-The install audit still reports existing development dependency advisories
-(22 total: 1 low, 8 moderate, 10 high, 3 critical); no dependency churn is part
-of this patch. See docs/dependency-security.md for the existing audit limitations.
-Release workflows, npm account trust and external release approvals are unchanged.
+The full install audit reports 22 existing advisories (1 low, 8 moderate, 10 high,
+3 critical). An explicit production-only audit (`npm audit --omit=dev --include=prod`,
+overriding this repository's include=dev setting) reports one moderate transitive
+semver advisory, GHSA-rfgr-cjwv-66j6, under node-abi. Recipes' production-only audit
+reports zero. No dependency churn is part of this patch; this current evidence
+supersedes older zero-finding reports for release review. See
+docs/dependency-security.md for the existing audit limitations. Release workflows,
+npm account trust and external release approvals are unchanged.
