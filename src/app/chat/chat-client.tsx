@@ -8,7 +8,8 @@ import { fetchJson } from "@/lib/fetch-json";
 import { mainSessionKey, type BackgroundActivity, type ChatMessage, type ChatThread, type LiveActivity, type StreamEvent } from "@/lib/chat/messages";
 import { AgentRail, BackgroundActivityPanel, Bubble, headerBtn, LiveActivityPanel, StreamingBubble, ThreadList } from "./chat-parts";
 
-export type ChatAgent = { id: string; name: string; team: string | null; teamName: string | null; isDefault: boolean };
+import { type ChatAgent } from "@/lib/chat/agents";
+export type { ChatAgent } from "@/lib/chat/agents";
 
 const sendBtn =
   "rounded-lg bg-[color:var(--ck-accent-red)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
@@ -322,7 +323,7 @@ export default function ChatClient({
   }
 
   if (agents.length === 0) {
-    return <p className="mt-4 text-sm text-[color:var(--ck-text-tertiary)]">No agents found — the Kitchen manifest may be missing.</p>;
+    return <p className="mt-4 text-sm text-[color:var(--ck-text-tertiary)]">No configured agents found.</p>;
   }
 
   return (
