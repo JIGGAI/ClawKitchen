@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { type AgentListItem } from "@/lib/agents";
 import { errorMessage } from "@/lib/errors";
 import { runOpenClaw } from "@/lib/openclaw";
-import { readManifest } from "@/lib/manifest";
+import { readInventoryManifest as readManifest } from "@/lib/inventory-manifest";
 
 export async function GET() {
   try {

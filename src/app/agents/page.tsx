@@ -3,7 +3,7 @@ import { type AgentListItem } from "@/lib/agents";
 import { APP_VERSION } from "@/lib/app-info";
 import { runOpenClaw } from "@/lib/openclaw";
 import { listRecipes } from "@/lib/recipes";
-import { readManifest, isManifestStale, triggerManifestRegeneration } from "@/lib/manifest";
+import { readInventoryManifest as readManifest } from "@/lib/inventory-manifest";
 import HomeClient from "./HomeClient";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export default async function AgentsPage() {
   // Try manifest first (single file read vs 2 subprocess calls)
   const manifest = await readManifest();
   if (manifest) {
-    if (isManifestStale(manifest)) triggerManifestRegeneration();
+
 
     const agents: AgentListItem[] = manifest.agents;
     const teamNames: Record<string, string> = {};

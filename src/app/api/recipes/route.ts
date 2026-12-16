@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { runOpenClaw } from "@/lib/openclaw";
-import { readManifest } from "@/lib/manifest";
+import { readInventoryManifest as readManifest } from "@/lib/inventory-manifest";
 
 export async function GET() {
   // Fast path: read from manifest

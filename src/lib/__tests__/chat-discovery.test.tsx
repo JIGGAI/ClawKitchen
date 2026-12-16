@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 
-vi.mock("node:fs/promises", () => ({ default: { readFile: vi.fn(), stat: vi.fn() } }));
+vi.mock("node:fs/promises", () => ({ default: { readFile: vi.fn(), stat: vi.fn(), readdir: vi.fn() } }));
 vi.mock("@/lib/openclaw", () => ({ runOpenClaw: vi.fn() }));
 vi.mock("next/cache", () => ({ unstable_noStore: vi.fn() }));
 vi.mock("@/app/chat/chat-client", () => ({
@@ -12,15 +12,18 @@ vi.mock("@/app/chat/chat-client", () => ({
 import { runOpenClaw } from "@/lib/openclaw";
 import { loadChatAgents } from "@/lib/chat/agents";
 import ChatPage from "@/app/chat/page";
+import { resetInventoryRefreshForTests } from "@/lib/inventory-manifest";
 
 const now = Date.parse("2026-12-16T00:00:00Z");
 const live = [{ id: "main", identityName: "Primary", isDefault: true }, { id: "lead", workspace: "/test/workspace-example" }];
 const snapshot = () => ({ version: 1, generatedAt: new Date(now).toISOString(), agents: live, recipes: [], teams: {} });
 
 beforeEach(() => {
+  resetInventoryRefreshForTests();
+  vi.mocked(fs.readdir).mockResolvedValue([]);
   vi.useFakeTimers();
   vi.setSystemTime(now);
-  vi.mocked(fs.readFile).mockReset().mockResolvedValue(JSON.stringify(snapshot()));
+  vi.mocked(fs.readFile).mockReset().mockImplementation(async (p) => String(p).endsWith("openclaw.json") ? JSON.stringify({ agents: { defaults: { workspace: "/test" } } }) : JSON.stringify(snapshot()));
   vi.mocked(fs.stat).mockReset().mockResolvedValue({ mtimeMs: now - 1000 } as Awaited<ReturnType<typeof fs.stat>>);
   vi.mocked(runOpenClaw).mockReset().mockResolvedValue({ ok: true, exitCode: 0, stdout: JSON.stringify(live), stderr: "" });
 });
@@ -40,7 +43,7 @@ describe("chat agent discovery", () => {
     expect(await render()).toContain('data-roster="main,lead"');
     vi.setSystemTime(now + 10_001);
     expect(await render()).toContain('data-roster="main,lead"');
-    expect(runOpenClaw).toHaveBeenCalledWith(["agents", "list", "--json"]);
+    expect(runOpenClaw).toHaveBeenCalledWith(["recipes", "kitchen-manifest"]);
   });
 
   it("does not replay removed agents when config is newer than a recent manifest", async () => {
@@ -65,19 +68,19 @@ describe("chat agent discovery", () => {
   });
 
   it("permits a genuinely empty authoritative inventory", async () => {
-    vi.setSystemTime(now + 10_001);
+    vi.mocked(fs.readFile).mockRejectedValue(new Error("ENOENT"));
     vi.mocked(runOpenClaw).mockResolvedValue({ ok: true, exitCode: 0, stdout: "[]", stderr: "" });
     expect(await loadChatAgents()).toEqual([]);
   });
 
   it.each(["{", "{}", "null", '[{"id":1}]', '[{"id":"a","workspace":5}]'])("rejects malformed live inventory %s", async (stdout) => {
-    vi.setSystemTime(now + 10_001);
+    vi.mocked(fs.readFile).mockRejectedValue(new Error("ENOENT"));
     vi.mocked(runOpenClaw).mockResolvedValue({ ok: true, exitCode: 0, stdout, stderr: "" });
     await expect(loadChatAgents()).rejects.toThrow();
   });
 
   it("renders a retryable unavailable state, not an empty roster, on command failure", async () => {
-    vi.setSystemTime(now + 10_001);
+    vi.mocked(fs.readFile).mockRejectedValue(new Error("ENOENT"));
     vi.mocked(runOpenClaw).mockResolvedValue({ ok: false, exitCode: 1, stdout: "", stderr: "private runtime diagnostic" });
     const html = renderToStaticMarkup(await ChatPage({ searchParams: Promise.resolve({ agent: "main", thread: "agent:main:main" }) }));
     expect(html).toContain('role="alert"');

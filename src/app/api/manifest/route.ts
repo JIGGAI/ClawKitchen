@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readManifest, isManifestStale, triggerManifestRegeneration } from "@/lib/manifest";
+import { readInventoryManifest as readManifest } from "@/lib/inventory-manifest";
 
 export const dynamic = "force-dynamic";
 
@@ -8,14 +8,9 @@ export async function GET() {
     const manifest = await readManifest();
 
     if (!manifest) {
-      // Manifest missing — trigger generation and return empty shell
-      triggerManifestRegeneration();
-      return NextResponse.json({ ok: false, error: "Manifest not yet generated" }, { status: 503 });
-    }
+      // Shared refresh could not produce a source-valid snapshot.
 
-    // If stale, serve it but trigger background regen
-    if (isManifestStale(manifest)) {
-      triggerManifestRegeneration();
+      return NextResponse.json({ ok: false, error: "Manifest not yet generated" }, { status: 503 });
     }
 
     return NextResponse.json(manifest);

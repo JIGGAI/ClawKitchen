@@ -43,3 +43,8 @@ For an installed version without this fix, the supported derived-cache refresh i
 `openclaw recipes kitchen-manifest`, followed promptly by reloading Chat. This is
 only a temporary workaround: the 10-second rejection remains. Do not recreate
 agents or restart the Gateway merely to address this empty-state symptom.
+
+## Shared loading follow-up
+
+See [Shared inventory loading](inventory-loading.md) for the source-validated stale
+inventory path and coalesced refresh now shared by Agents, Recipes, Chat and APIs.

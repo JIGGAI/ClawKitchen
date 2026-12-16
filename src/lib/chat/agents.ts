@@ -1,5 +1,5 @@
 import { type AgentListItem } from "@/lib/agents";
-import { readManifest } from "@/lib/manifest";
+import { readInventoryManifest as readManifest } from "@/lib/inventory-manifest";
 import { runOpenClaw } from "@/lib/openclaw";
 
 export type ChatAgent = { id: string; name: string; team: string | null; teamName: string | null; isDefault: boolean };

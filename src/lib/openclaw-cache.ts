@@ -1,3 +1,4 @@
+import { invalidateInventoryManifest } from "@/lib/inventory-manifest";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import os from "node:os";
@@ -201,6 +202,7 @@ function diskKeysMatching(argvs: string[][]): string[] {
  * doesn't replay stale results.
  */
 export function invalidateOpenClawCache(...argvs: string[][]): void {
+  if (argvs.some((args) => args[0] === "agents" || args[0] === "recipes")) invalidateInventoryManifest();
   for (const argv of argvs) {
     const prefix = JSON.stringify(argv).replace(/\]$/, "");
     const exact = JSON.stringify(argv);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 
 import { runOpenClaw } from "@/lib/openclaw";
-import { readManifest, isManifestStale, triggerManifestRegeneration } from "@/lib/manifest";
+import { readInventoryManifest as readManifest } from "@/lib/inventory-manifest";
 import RecipesClient from "./recipes-client";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +62,7 @@ export default async function RecipesPage({
   let error: string | null = null;
 
   if (manifest?.recipes?.length) {
-    if (isManifestStale(manifest)) triggerManifestRegeneration();
+
     recipes = manifest.recipes as Recipe[];
     agentIds = manifest.agents?.map((a) => a.id).filter(Boolean) ?? [];
   } else {
