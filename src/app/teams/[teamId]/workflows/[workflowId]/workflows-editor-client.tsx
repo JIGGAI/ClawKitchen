@@ -735,6 +735,42 @@ export default function WorkflowsEditorClient({
     }
   }
 
+  function removeNode(nodeId: string) {
+    const wf = parsed.wf;
+    if (!wf || saving || runOverlayOpen || !wf.nodes.some((node) => node.id === nodeId)) return;
+
+    setWorkflow({
+      ...wf,
+      nodes: wf.nodes.filter((node) => node.id !== nodeId),
+      edges: (wf.edges ?? []).filter((edge) => edge.from !== nodeId && edge.to !== nodeId),
+    });
+    setSelectedNodeId("");
+    setDragging(null);
+    setConnectFromNodeId("");
+    setActiveTool({ kind: "select" });
+    if (newEdgeFrom === nodeId) setNewEdgeFrom("");
+    if (newEdgeTo === nodeId) setNewEdgeTo("");
+    canvasRef.current?.focus();
+  }
+
+  function removeNodeButton(node: WorkflowFileV1["nodes"][number]) {
+    return (
+      <button
+        type="button"
+        aria-label={`Remove node: ${node.name || node.id}`}
+        title="Remove this node and its connections. Save to persist changes."
+        disabled={saving || runOverlayOpen}
+        onClick={(event) => {
+          event.stopPropagation();
+          removeNode(node.id);
+        }}
+        className="shrink-0 rounded-lg border border-red-400/30 bg-red-500/10 px-2 py-1 text-xs font-medium text-red-100 hover:bg-red-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:opacity-50"
+      >
+        Remove node
+      </button>
+    );
+  }
+
   async function onSave() {
     if (status.kind !== "ready") return;
     if (!parsed.wf) return;
@@ -993,6 +1029,9 @@ export default function WorkflowsEditorClient({
         ) : (
           <div
             ref={canvasRef}
+            role="region"
+            aria-label="Workflow canvas"
+            tabIndex={-1}
             className="relative h-full min-h-0 w-full flex-1 overflow-auto bg-white/5"
             onWheel={(e) => {
               // Ctrl/Cmd + wheel to zoom (avoid hijacking normal scroll)
@@ -1436,6 +1475,11 @@ export default function WorkflowsEditorClient({
                     role="button"
                     tabIndex={0}
                     data-wf-node="1"
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                      event.preventDefault();
+                      setSelectedNodeId(n.id);
+                    }}
                     draggable={activeTool.kind === "select" || activeTool.kind === "connect"}
                     onDragStart={(e) => {
                       // allow agent pills to be dropped; do not start a browser drag ghost for nodes.
@@ -1610,11 +1654,16 @@ export default function WorkflowsEditorClient({
 
                 return (
                   <div
+                    role="region"
+                    aria-label="Selected node"
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
                     className="absolute z-10 w-[320px] rounded-lg border border-white/15 bg-black/60 p-3 shadow-[var(--ck-shadow-1)] backdrop-blur"
                     style={{ left: x + 200, top: y }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-medium text-[color:var(--ck-text-primary)]">{node.name || node.id}</div>
+                      <div className="min-w-0 flex-1 truncate text-xs font-medium text-[color:var(--ck-text-primary)]" title={node.name || node.id}>{node.name || node.id}</div>
+                      {removeNodeButton(node)}
                       <button
                         type="button"
                         onClick={() => setSelectedNodeId("")}
@@ -2255,21 +2304,10 @@ export default function WorkflowsEditorClient({
                     <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium text-[color:var(--ck-text-primary)]">Node inspector</summary>
                     <div className="px-3 pb-3">
                       <div className="flex items-center justify-between gap-2">
-                      {selectedNodeId ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nodeId = selectedNodeId;
-                            const nextNodes = wf.nodes.filter((n) => n.id !== nodeId);
-                            const nextEdges = (wf.edges ?? []).filter((e) => e.from !== nodeId && e.to !== nodeId);
-                            setWorkflow({ ...wf, nodes: nextNodes, edges: nextEdges });
-                            setSelectedNodeId("");
-                          }}
-                          className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-medium text-red-100 hover:bg-white/10"
-                        >
-                          Delete node
-                        </button>
-                      ) : null}
+                      {(() => {
+                        const node = wf.nodes.find((n) => n.id === selectedNodeId);
+                        return node ? removeNodeButton(node) : null;
+                      })()}
                     </div>
 
                     {selectedNodeId ? (
