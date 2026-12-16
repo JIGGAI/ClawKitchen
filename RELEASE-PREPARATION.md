@@ -1,9 +1,10 @@
-# Reviewed npm release: 0.6.10
+# Reviewed npm release: 0.6.11
 
 ## Scope
 Prepared only: no publish, tag, merge, dispatch, gateway restart or live config
 changes. All changes require a reviewed PR. Registry checked 2026-12-16: latest
-0.6.9; 0.6.10 absent from the full published-version list. Recheck before release; this reserves nothing.
+0.6.9; explicit 0.6.10 and 0.6.11 lookups returned E404. Recheck before release;
+this reserves nothing and does not establish future publication availability.
 
 ## Artifact gate
 Use Node 24 and npm >=11.5.1. Run npm ci --include=dev, then
@@ -72,7 +73,7 @@ configuration remains unverified.
 1. Review/merge PR and require green hosted CI; review runtime fixes separately.
 2. Review dependency-audit findings; no automatic audit-fix churn is included.
 3. Owner verifies existing npm trust and an independent external approval guard above.
-4. Explicitly approve publication, then dispatch Publish on main with 0.6.10.
+4. Explicitly approve publication, then dispatch **Publish** (publish.yml) on **main** with input **version: 0.6.11**.
 5. Verify registry version/dist-tag/provenance/integrity and clean consumer install.
    Tagging, announcements and production installation require separate approval.
 
@@ -140,3 +141,44 @@ reports zero. No dependency churn is part of this patch; this current evidence
 supersedes older zero-finding reports for release review. See
 docs/dependency-security.md for the existing audit limitations. Release workflows,
 npm account trust and external release approvals are unchanged.
+
+## 0.6.11 inventory-loading release preparation (2026-12-16)
+
+Based on merged main 17415b5, including #440, #441 and #442. PR #442 merged
+at 01:10:36 UTC. PR #422 was independently verified: an unrelated workflows PR
+merged on 2026-09-21; it is not reverted or modified by this preparation.
+
+Publish run 49689333143 built 0.6.10 from 49cc721 (before #442), then failed
+at npm OIDC exchange with HTTP 404 / ENEEDAUTH. A successful GitHub OIDC token
+request does not prove matching npm trusted-publisher authorization. This is
+not a registry propagation claim. Registry latest remained 0.6.9 at 01:12 UTC;
+explicit 0.6.10 and 0.6.11 lookups were absent. No authentication or workflow
+policy changes are included here. Owner must verify existing npm trust and
+release approval settings above before publication.
+
+After review/merge and green main CI, use Actions → Publish → Run workflow,
+branch main, version 0.6.11 (no v prefix). The version input must match the
+already committed package/lock/plugin versions; the workflow does not bump them.
+The separate Release artifact (review only) workflow has no version input and
+does not publish. Confirm the resulting Publish run succeeds, then independently
+verify the explicit npm version, latest dist-tag, integrity and provenance.
+Do not interpret a failed run as a release or install it into production.
+
+Local 0.6.11 validation: unmodified isolated release-check passed on Node 24.22.3 /
+npm 11.19.1: 105 test files / 782 tests, lint 0 errors (120 existing warnings),
+version regressions, production Next build/postbuild, actual npm pack/import and
+clean production-only consumer smoke. Separate typecheck and coverage passed
+(105 files / 782 tests). An initial attempt was interrupted by the tool process
+supervisor; the complete rerun above succeeded without code/test modifications.
+
+Package, both lock versions and plugin manifest agree on 0.6.11. Regenerated
+tracked plugin bundle is byte-identical (it contains no changed version literal).
+The actual 0.6.11 tgz was extracted into a disposable directory and served with
+the existing fixture-only loopback HTTP inventory smoke: cold Agents 430ms,
+all three pages 5–14ms after 11/22 seconds, one refresh and zero CLI fallbacks.
+This proves the shipped Next artifact includes #442, not merely source or the
+plugin bundle. That HTTP smoke reused checkout dependencies; the independent
+clean-consumer gate verified production-only installation and Next preparation.
+Neither test exercised production state, native addon execution or a real Gateway.
+Local archive SHA-256: 58a917d62b2bafccbccc45cd4dd3f5f712aaade52e612f17a73230b06bd4bf8b.
+Hosted builds may have different bytes; review their own verified artifact hash.
