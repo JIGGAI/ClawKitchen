@@ -38,8 +38,7 @@ describe("api cron jobs route", () => {
     vi.mocked(fs.readFile).mockReset();
     vi.mocked(fs.readdir).mockReset();
     vi.mocked(fs.readdir).mockResolvedValue([]);
-    // The route now uses cachedRunOpenClaw (module-level cache); reset between
-    // tests so each test's mock setup is what the route sees.
+    // Scope enrichment still caches config discovery independently of job reads.
     _resetOpenClawCache();
   });
 
@@ -96,7 +95,7 @@ describe("api cron jobs route", () => {
   it("returns empty filtered jobs when provenance file missing", async () => {
     vi.mocked(runOpenClaw).mockResolvedValue({ ok: true, exitCode: 0, stdout: JSON.stringify({ jobs: [{ id: "j1" }] }), stderr: "" });
     vi.mocked(getTeamWorkspaceDir).mockResolvedValue("/home/x/.openclaw/workspace-t");
-    vi.mocked(fs.readFile).mockRejectedValue(new Error("ENOENT"));
+    vi.mocked(fs.readFile).mockRejectedValue(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
 
     const res = await GET(
       new Request("https://test?teamId=my-team")
@@ -113,6 +112,6 @@ describe("api cron jobs route", () => {
     const res = await GET(new Request("https://test"));
     expect(res.status).toBe(500);
     const json = await res.json();
-    expect(json.error).toBe("Gateway unavailable");
+    expect(json.error).toBe("Cron inventory is unavailable: Gateway unavailable");
   });
 });
