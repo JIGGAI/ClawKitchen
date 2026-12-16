@@ -60,8 +60,8 @@ describe("cron helpers", () => {
       expect(result).toEqual(["cron-1"]);
     });
 
-    it("returns empty array on read error", async () => {
-      vi.mocked(fs.readFile).mockRejectedValue(new Error("not found"));
+    it("returns empty array only for absent provenance", async () => {
+      vi.mocked(fs.readFile).mockRejectedValue(Object.assign(new Error("not found"), { code: "ENOENT" }));
       const result = await getInstalledIdsForTeam("/path/to/file");
       expect(result).toEqual([]);
     });

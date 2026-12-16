@@ -45,14 +45,20 @@ export async function loadTeamFilesTab(
 
 export async function loadTeamCronTab(
   teamId: string,
-  setters: Pick<TeamTabSetters, "setCronJobs" | "setCronLoading">,
+  setters: Pick<TeamTabSetters, "setCronJobs" | "setCronLoading"> & { setCronError: (error: string) => void },
 ): Promise<void> {
   setters.setCronLoading(true);
+  setters.setCronError("");
   try {
     const res = await fetch(`/api/cron/jobs?teamId=${encodeURIComponent(teamId)}`, { cache: "no-store" });
     const text = await res.text();
-    const json = safeParseJson<{ ok?: boolean; jobs?: unknown[] }>(text, {});
-    if (res.ok && json.ok && Array.isArray(json.jobs)) setters.setCronJobs(json.jobs);
+    const json = safeParseJson<{ ok?: boolean; jobs?: unknown[]; error?: string }>(text, {});
+    if (!res.ok || !json.ok || !Array.isArray(json.jobs)) {
+      throw new Error(json.error || "Cron jobs are unavailable. Please retry.");
+    }
+    setters.setCronJobs(json.jobs);
+  } catch (error) {
+    setters.setCronError(errorMessage(error));
   } finally {
     setters.setCronLoading(false);
   }

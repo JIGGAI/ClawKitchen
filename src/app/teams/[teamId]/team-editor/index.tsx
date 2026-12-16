@@ -102,6 +102,7 @@ function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
 
   const [cronJobs, setCronJobs] = useState<unknown[]>([]);
   const [cronLoading, setCronLoading] = useState(false);
+  const [cronError, setCronError] = useState("");
 
   const [teamAgents, setTeamAgents] = useState<TeamAgentEntry[]>([]);
   const [teamAgentsLoading, setTeamAgentsLoading] = useState(false);
@@ -221,7 +222,7 @@ function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
     if (activeTab === "files") {
       void loadTeamFilesTab(teamId, { setTeamFiles, setTeamFilesLoading });
     } else if (activeTab === "cron") {
-      void loadTeamCronTab(teamId, { setCronJobs, setCronLoading });
+      void loadTeamCronTab(teamId, { setCronJobs, setCronLoading, setCronError });
     } else if (activeTab === "agents") {
       void loadTeamAgentsTab(teamId, { setTeamAgents, setTeamAgentsLoading });
     } else if (activeTab === "skills") {
@@ -511,6 +512,8 @@ function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
         <TeamCronTab
           cronJobs={cronJobs}
           cronLoading={cronLoading}
+          cronError={cronError}
+          onRetry={() => { void loadTeamCronTab(teamId, { setCronJobs, setCronLoading, setCronError }); }}
           saving={saving}
           onCronAction={onCronAction}
         />

@@ -103,17 +103,28 @@ export async function buildIdToScopeMap(baseWorkspace: string): Promise<Map<stri
 }
 
 export async function getInstalledIdsForTeam(provenancePath: string): Promise<string[]> {
+  let text: string;
   try {
-    const text = await fs.readFile(provenancePath, "utf8");
-    const json = JSON.parse(text) as { entries?: Record<string, { installedCronId?: unknown; orphaned?: unknown }> };
-    const entries = json.entries ?? {};
-    return Object.values(entries)
-      .filter((e) => !Boolean(e.orphaned))
-      .map((e) => String(e.installedCronId ?? "").trim())
-      .filter(Boolean);
-  } catch {
-    return [];
+    text = await fs.readFile(provenancePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
   }
+  const json = JSON.parse(text) as { entries?: unknown } | null;
+  if (!json?.entries || typeof json.entries !== "object" || Array.isArray(json.entries)) {
+    throw new Error("Cron provenance is unavailable: invalid entries");
+  }
+  const ids: string[] = [];
+  for (const entry of Object.values(json.entries)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new Error("Cron provenance is unavailable: invalid entry");
+    }
+    const { installedCronId, orphaned } = entry as CronEntry;
+    if (orphaned !== undefined && typeof orphaned !== "boolean") throw new Error("Invalid cron provenance orphan flag");
+    if (installedCronId !== undefined && typeof installedCronId !== "string") throw new Error("Invalid installed cron ID");
+    if (!orphaned && typeof installedCronId === "string" && installedCronId.trim()) ids.push(installedCronId.trim());
+  }
+  return ids;
 }
 
 export function enrichJobsWithScope(
