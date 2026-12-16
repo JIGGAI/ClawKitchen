@@ -1,5 +1,5 @@
 import { unstable_noStore as noStore } from "next/cache";
-import { readManifest } from "@/lib/manifest";
+import { loadChatAgents } from "@/lib/chat/agents";
 import ChatClient, { type ChatAgent } from "./chat-client";
 
 export const dynamic = "force-dynamic";
@@ -9,11 +9,6 @@ function first(v: string | string[] | undefined): string {
   return String((Array.isArray(v) ? v[0] : v) ?? "").trim();
 }
 
-function teamOf(workspace: string | undefined): string | null {
-  const m = /\/workspace-([^/]+)(?:\/|$)/.exec(workspace ?? "");
-  return m ? m[1] : null;
-}
-
 export default async function ChatPage({
   searchParams,
 }: {
@@ -21,18 +16,21 @@ export default async function ChatPage({
 }) {
   noStore();
   const sp = await searchParams;
-  const manifest = await readManifest();
-  const recipeNames = new Map((manifest?.recipes ?? []).filter((r) => r.kind === "team").map((r) => [r.id, r.name]));
-  const agents: ChatAgent[] = (manifest?.agents ?? []).map((a) => {
-    const team = teamOf(a.workspace);
-    return {
-      id: a.id,
-      name: a.identityName ?? a.id,
-      team,
-      teamName: team ? (manifest?.teams[team]?.displayName ?? recipeNames.get(team) ?? team) : null,
-      isDefault: a.isDefault === true,
-    };
-  });
+  let agents: ChatAgent[];
+  try {
+    agents = await loadChatAgents();
+  } catch {
+    return (
+      <div role="alert" className="mt-4 text-sm">
+        <p>Agent discovery is temporarily unavailable. Your agents may still be configured.</p>
+        <form action="/chat" method="get">
+          <input type="hidden" name="agent" value={first(sp.agent)} />
+          <input type="hidden" name="thread" value={first(sp.thread)} />
+          <button type="submit" className="mt-2 underline">Retry agent discovery</button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
