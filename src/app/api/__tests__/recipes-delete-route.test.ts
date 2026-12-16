@@ -78,8 +78,8 @@ describe("api recipes delete route", () => {
     expect(json.error).toBe("Recipe not found: missing");
   });
 
-  it("returns 403 when builtin", async () => {
-    vi.mocked(findRecipeById).mockResolvedValue(builtinItem);
+  it.each(["agent", "team"] as const)("refuses bundled %s recipe assets without filesystem or CLI mutations", async (kind) => {
+    vi.mocked(findRecipeById).mockResolvedValue({ ...builtinItem, kind });
 
     const res = await POST(
       new Request("https://test", {
@@ -90,6 +90,9 @@ describe("api recipes delete route", () => {
     expect(res.status).toBe(403);
     const json = await res.json();
     expect(json.error).toContain("builtin and cannot be deleted");
+    expect(resolveRecipePath).not.toHaveBeenCalled();
+    expect(runOpenClaw).not.toHaveBeenCalled();
+    expect(fs.rm).not.toHaveBeenCalled();
   });
 
   it("returns 500 when workspace not set", async () => {

@@ -11,6 +11,20 @@ Lifecycle execution on Windows currently fails closed: a shell-free launcher is
 required before accepting request arguments there. Linux/macOS use execFile
 without a shell; this release does not add a Windows shell interpolation path.
 
+## Scaffolded instance removal (Kitchen 0.6.10 / Recipes 0.5.7)
+
+Only the special `main` team is protected by ID (including case and surrounding
+whitespace variants). An ordinary scaffolded `development-team` can be removed.
+Team IDs are independent of recipe IDs: a team named `development-team` may have
+`customer-support-team` in team.json. A team ID matching a bundled recipe does
+not make its workspace a bundled asset. Removal does not delete bundled recipes;
+the separate recipe deletion API continues to reject bundled assets.
+
+Upgrade Recipes to 0.5.7 as well: an older CLI still refuses development-team.
+Keep the UI confirmation, inspect a fresh removal plan and cron ownership, and
+follow recovery below. Slug/containment/symlink checks, fail-closed provenance,
+request cancellation and ambiguous-job opt-in are unchanged.
+
 ## Why the changes are needed
 
 Create Team previously set and restored the global Recipes cronInstallation

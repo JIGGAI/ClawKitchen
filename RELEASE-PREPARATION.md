@@ -1,9 +1,9 @@
-# Reviewed npm release: 0.6.9
+# Reviewed npm release: 0.6.10
 
 ## Scope
 Prepared only: no publish, tag, merge, dispatch, gateway restart or live config
-changes. All changes require a reviewed PR. Registry checked 2026-12-15: latest
-0.6.6; 0.6.9 absent (404). Recheck before release; this reserves nothing.
+changes. All changes require a reviewed PR. Registry checked 2026-12-16: latest
+0.6.9; 0.6.10 absent from the full published-version list. Recheck before release; this reserves nothing.
 
 ## Artifact gate
 Use Node 24 and npm >=11.5.1. Run npm ci --include=dev, then
@@ -72,7 +72,7 @@ configuration remains unverified.
 1. Review/merge PR and require green hosted CI; review runtime fixes separately.
 2. Review dependency-audit findings; no automatic audit-fix churn is included.
 3. Owner verifies existing npm trust and an independent external approval guard above.
-4. Explicitly approve publication, then dispatch Publish on main with 0.6.9.
+4. Explicitly approve publication, then dispatch Publish on main with 0.6.10.
 5. Verify registry version/dist-tag/provenance/integrity and clean consumer install.
    Tagging, announcements and production installation require separate approval.
 
@@ -111,6 +111,32 @@ versions. RELEASE_VERSION is retained throughout the publish job; the exact tgz
 is verified again immediately before publish with lifecycle scripts disabled.
 No historical success or current npm authorization is inferred from these tests.
 
-## Final security remediation gate
+## Previous 0.6.9 security remediation gate
 
 The full unmodified release-check.mjs passed after remediation: 103 test files / 749 tests, zero lint errors, version regression checks, build, actual archive verification and isolated production-only clean consumer smoke. No live lifecycle recovery or OIDC publication is established. See docs/dependency-security.md for time-specific audit evidence and development-only limitations.
+
+## 0.6.10 scaffolded-instance removal gate (2026-12-16)
+
+Based on main 93bd4a4. The hardcoded development-team refusal and the separate
+builtin-recipe-name refusal are removed from the instance-removal route only.
+Main remains protected. Bundled recipe deletion remains blocked; confirmation,
+cancellation, error recovery and Recipes security checks are not bypassed.
+Pair with Recipes 0.5.7, whose independent reserved-ID guard is also fixed.
+
+Node 24.22.3 / npm 11.19.1: npm ci --include=dev and the unmodified isolated
+release-check.mjs passed (103 files / 755 tests), including version regressions,
+lint (0 errors; 119 existing warnings), production Next build/postbuild, actual
+pack/import verification and clean production-only consumer smoke. A subsequent
+full isolated coverage run including the additional bundled-team-asset refusal
+test passed 103 files / 756 tests; lint and duplication checks passed again.
+Tracked plugin bundle was regenerated and is byte-identical; package, both lock
+versions and plugin manifest agree on 0.6.10. No live lifecycle tests were run.
+
+The full install audit reports 22 existing advisories (1 low, 8 moderate, 10 high,
+3 critical). An explicit production-only audit (`npm audit --omit=dev --include=prod`,
+overriding this repository's include=dev setting) reports one moderate transitive
+semver advisory, GHSA-rfgr-cjwv-66j6, under node-abi. Recipes' production-only audit
+reports zero. No dependency churn is part of this patch; this current evidence
+supersedes older zero-finding reports for release review. See
+docs/dependency-security.md for the existing audit limitations. Release workflows,
+npm account trust and external release approvals are unchanged.
