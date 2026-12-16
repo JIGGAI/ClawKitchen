@@ -2,8 +2,8 @@
 
 ## Scope
 Prepared only: no publish, tag, merge, dispatch, gateway restart or live config
-changes. All changes require a reviewed PR. Registry checked 2026-12-16: latest
-0.6.9; explicit 0.6.10 and 0.6.11 lookups returned E404. Recheck before release;
+changes. All changes require a reviewed PR. Registry checked 2026-12-16 01:17 UTC:
+latest 0.6.10; explicit 0.6.11 lookup returned E404. Recheck before release;
 this reserves nothing and does not establish future publication availability.
 
 ## Artifact gate
@@ -182,3 +182,11 @@ clean-consumer gate verified production-only installation and Next preparation.
 Neither test exercised production state, native addon execution or a real Gateway.
 Local archive SHA-256: 58a917d62b2bafccbccc45cd4dd3f5f712aaade52e612f17a73230b06bd4bf8b.
 Hosted builds may have different bytes; review their own verified artifact hash.
+
+Registry recheck at 01:17 UTC supersedes the 01:12 observation above: 0.6.10 is
+now present and latest, while 0.6.11 remains absent. The downloaded 0.6.10 archive
+has integrity sha512-g/Es91VbFXuo9nsV3bhTel7IFTdWYkScmqiobsTADVmcrYDXpqCSR7VfGIczc40Nfw7R7p2xex1jKiZgmZpE/A==
+and lacks the clawkitchen.inventory-refresh.v1 marker in shipped Next chunks;
+the prepared 0.6.11 archive contains that marker and passes the HTTP smoke.
+The visible Publish workflow still reports failure; the publication path and
+current npm trust are not inferred from this registry change.

@@ -10,8 +10,10 @@
 - Include scaffolded-instance removal fixes from #440 (pair with Recipes 0.5.7);
   preserve main-agent, bundled-recipe, timeout and process-ownership safeguards.
 - The attempted 0.6.10 publication failed npm OIDC authentication. Its build at
-  49cc721 contained #440/#441 but NOT #442. Registry checks on 2026-12-16 found
-  neither 0.6.10 nor 0.6.11 published (latest: 0.6.9); this is not propagation.
+  49cc721 contained #440/#441 but NOT #442. At 01:17 UTC on 2026-12-16,
+  registry latest was 0.6.10; its downloaded archive lacks the #442 shared-refresh
+  marker present in the prepared 0.6.11 archive. Version 0.6.11 remained absent.
+  The failed workflow alone does not explain the later registry publication.
 - Synchronize package, lock and plugin versions to 0.6.11. Preparation only:
   publication, npm trust changes and live installation remain separate.
 
