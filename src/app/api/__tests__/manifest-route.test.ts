@@ -1,60 +1,29 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { GET } from "../manifest/route";
-
-vi.mock("@/lib/manifest", () => ({
-  readManifest: vi.fn(),
-  isManifestStale: vi.fn(),
-  triggerManifestRegeneration: vi.fn(),
-}));
-
-import { readManifest, isManifestStale, triggerManifestRegeneration } from "@/lib/manifest";
-
-const FRESH_MANIFEST = {
+vi.mock("@/lib/inventory-manifest", () => ({ readInventoryManifest: vi.fn() }));
+import { readInventoryManifest } from "@/lib/inventory-manifest";
+const manifest = {
   version: 1 as const,
   generatedAt: new Date().toISOString(),
-  teams: { "my-team": { teamId: "my-team", displayName: "My Team", roles: ["lead"], ticketCounts: { backlog: 3, "in-progress": 1, testing: 0, done: 5, total: 9 }, activeRunCount: 0 } },
-  agents: [{ id: "agent-1" }],
-  recipes: [{ id: "my-team", name: "My Team", kind: "team" as const, source: "builtin" as const }],
+  teams: {}, agents: [{ id: "main" }], recipes: [],
 };
-
 describe("GET /api/manifest", () => {
-  beforeEach(() => {
-    vi.mocked(readManifest).mockReset();
-    vi.mocked(isManifestStale).mockReset();
-    vi.mocked(triggerManifestRegeneration).mockReset();
+  beforeEach(() => vi.mocked(readInventoryManifest).mockReset());
+  it("returns the fresh shared inventory", async () => {
+    vi.mocked(readInventoryManifest).mockResolvedValue(manifest);
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).agents).toHaveLength(1);
   });
-
-  it("returns manifest when fresh", async () => {
-    vi.mocked(readManifest).mockResolvedValue(FRESH_MANIFEST);
-    vi.mocked(isManifestStale).mockReturnValue(false);
-
-    const res = await GET();
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.version).toBe(1);
-    expect(json.teams["my-team"].ticketCounts.total).toBe(9);
-    expect(json.agents).toHaveLength(1);
-    expect(triggerManifestRegeneration).not.toHaveBeenCalled();
+  it("serves source-validated time-stale inventory without launching a second refresh", async () => {
+    vi.mocked(readInventoryManifest).mockResolvedValue({ ...manifest, generatedAt: new Date(0).toISOString() });
+    expect((await GET()).status).toBe(200);
+    expect(readInventoryManifest).toHaveBeenCalledOnce();
   });
-
-  it("returns manifest and triggers regen when stale", async () => {
-    vi.mocked(readManifest).mockResolvedValue(FRESH_MANIFEST);
-    vi.mocked(isManifestStale).mockReturnValue(true);
-
-    const res = await GET();
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.version).toBe(1);
-    expect(triggerManifestRegeneration).toHaveBeenCalledOnce();
-  });
-
-  it("returns 503 and triggers regen when manifest missing", async () => {
-    vi.mocked(readManifest).mockResolvedValue(null);
-
-    const res = await GET();
-    expect(res.status).toBe(503);
-    const json = await res.json();
-    expect(json.ok).toBe(false);
-    expect(triggerManifestRegeneration).toHaveBeenCalledOnce();
+  it("returns 503 when shared generation cannot provide a valid snapshot", async () => {
+    vi.mocked(readInventoryManifest).mockResolvedValue(null);
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect((await response.json()).ok).toBe(false);
   });
 });

@@ -61,11 +61,11 @@ function sanitizeManifest(manifest: KitchenManifest): KitchenManifest {
 /**
  * Read the kitchen manifest. Returns null if the file is missing or unparseable.
  */
-export async function readManifest(): Promise<KitchenManifest | null> {
+export async function readManifest(options: { allowTimeStale?: boolean } = {}): Promise<KitchenManifest | null> {
   try {
     const raw = await fs.readFile(MANIFEST_PATH, "utf8");
     const parsed = JSON.parse(raw) as KitchenManifest;
-    if (!parsed || parsed.version !== 1 || !parsed.generatedAt || isManifestStale(parsed)) return null;
+    if (!parsed || parsed.version !== 1 || !parsed.generatedAt || !Number.isFinite(Date.parse(parsed.generatedAt)) || Date.parse(parsed.generatedAt) > Date.now() || (!options.allowTimeStale && isManifestStale(parsed))) return null;
     // A recent manifest can still predate a completed (or partial) team mutation.
     // Do not replay its agent/team inventory after a configuration write.
     const configStat = await fs.stat(path.join(os.homedir(), ".openclaw", "openclaw.json"));
