@@ -404,9 +404,15 @@ export default function WorkflowsEditorClient({
     const m = String(workflowId || '').match(/^social-post-to-(.+)-v\d+$/i);
     return m ? m[1].toLowerCase() : null;
   };
-  // Collapse Postiz variants (instagram-standalone → instagram, facebook-page → facebook).
+  // Collapse Postiz variants and provider aliases. Postiz calls Google
+  // Business Profile `gmb`, while the workflow convention uses
+  // `google-business`.
   const canonicalPlatform = (identifier: string): string => {
-    return String(identifier || '').toLowerCase().replace(/-standalone$/, '').replace(/-page$/, '');
+    const normalized = String(identifier || '').toLowerCase().replace(/-standalone$/, '').replace(/-page$/, '');
+    if (normalized === 'gmb' || normalized === 'google_business' || normalized === 'google-business') {
+      return 'google-business';
+    }
+    return normalized;
   };
   const accountsKey = (tid: string, platform: string) => `${tid}::${canonicalPlatform(platform)}`;
   const [showRawConfig, setShowRawConfig] = useState<Record<string, boolean>>({});
