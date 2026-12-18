@@ -55,7 +55,7 @@ export type TeamSummary = {
   agents: { id: string; name: string }[];
   lead: string | null;
   missingRoles: string[];
-  tickets: { backlog: number; inProgress: number; testing: number; done: number; total: number };
+  tickets: { backlog: number; inProgress: number; testing: number; done: number; total: number } | null;
 };
 
 const HOUR = 3_600_000;
@@ -224,7 +224,7 @@ function queueProblems(queues: AgentQueue[], now: number): Attention[] {
 
 function manifestProblem(generatedAt: string | null, now: number): Attention[] {
   if (!generatedAt) {
-    return [{ id: "manifest", level: "warn", title: "Kitchen manifest is missing", detail: "Team and agent lists fall back to slower reads.", href: null }];
+    return [{ id: "manifest", level: "warn", title: "Kitchen manifest is unavailable", detail: "Using direct discovery where available; ticket counts and role metadata are unavailable.", href: null }];
   }
   if (now - ms(generatedAt) <= HOUR) return [];
   return [{
@@ -261,7 +261,7 @@ export function teamSummaries(manifest: KitchenManifest): TeamSummary[] {
     .filter((t) => t.teamId !== "main")
     .map((t) => {
       const agents = manifest.agents
-        .filter((a) => (a.workspace ?? "").includes(`/workspace-${t.teamId}/`))
+        .filter((a) => /\/workspace-([^/]+)(?:\/|$)/.exec(a.workspace ?? "")?.[1] === t.teamId)
         .map((a) => ({ id: a.id, name: a.identityName ?? a.id }));
       const ids = new Set(agents.map((a) => a.id));
       const counts = t.ticketCounts;

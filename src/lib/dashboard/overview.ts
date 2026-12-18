@@ -2,27 +2,25 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { AgentQueue, QueueClaim, QueueTask } from "@/lib/dashboard/activity";
 import { discoverKitchenPlugins } from "@/lib/kitchen-plugins";
-import { readManifest, type KitchenManifest } from "@/lib/manifest";
+import { loadDashboardInventory, type DashboardInventory } from "./inventory";
 import { getTeamWorkspaceDir } from "@/lib/paths";
 import {
   listInstalledWorkflows,
   listRunGraphs,
   readJsonOrNull,
-  resolveTeamIds,
   type InstalledWorkflow,
 } from "@/lib/workflows/overview";
 import type { RunGraph } from "@/lib/workflows/run-graph";
 
-/** Everything /dashboard reads, straight from files — no CLI calls. */
+/** Dashboard activity is read from files; inventory uses shared discovery. */
 
 const QUEUES_DIR = path.join("shared-context", "workflow-queues");
 const NEWLINE = 10;
 
 export type DashboardPlugin = { id: string; name: string; tabs: string[]; teamTypes: string[] };
 
-export type DashboardData = {
+export type DashboardData = DashboardInventory & {
   now: number;
-  manifest: KitchenManifest | null;
   runs: RunGraph[];
   installed: InstalledWorkflow[];
   queues: AgentQueue[];
@@ -124,11 +122,12 @@ function listPlugins(): DashboardPlugin[] {
 }
 
 export async function loadDashboard(): Promise<DashboardData> {
-  const [manifest, teamIds] = await Promise.all([readManifest(), resolveTeamIds("")]);
+  const inventory = await loadDashboardInventory();
+  const { teamIds } = inventory;
   const [{ runs }, installed, queues] = await Promise.all([
     listRunGraphs({ teamIds, limit: Number.MAX_SAFE_INTEGER }),
     listInstalledWorkflows(teamIds),
     readAgentQueues(teamIds),
   ]);
-  return { now: Date.now(), manifest, runs, installed, queues, plugins: listPlugins() };
+  return { now: Date.now(), ...inventory, runs, installed, queues, plugins: listPlugins() };
 }

@@ -132,7 +132,7 @@ describe("needsAttention", () => {
 
   it("flags a missing manifest", () => {
     const [item] = needsAttention({ runs: [], queues: [], manifestGeneratedAt: null, now: NOW });
-    expect(item).toMatchObject({ id: "manifest", level: "warn", title: "Kitchen manifest is missing" });
+    expect(item).toMatchObject({ id: "manifest", level: "warn", title: "Kitchen manifest is unavailable" });
   });
 });
 
