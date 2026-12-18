@@ -51,7 +51,7 @@ function PanelHeader({ title, aside }: { title: string; aside?: React.ReactNode 
   );
 }
 
-export function StatCard({ label, value, hint, href }: { label: string; value: number; hint: string; href?: string }) {
+export function StatCard({ label, value, hint, href }: { label: string; value: number | string; hint: string; href?: string }) {
   const body = (
     <>
       <div className={LABEL}>{label}</div>
@@ -229,7 +229,7 @@ export function AttentionPanel({ items }: { items: Attention[] }) {
   );
 }
 
-const LANES: { key: keyof TeamSummary["tickets"]; label: string; lane: string }[] = [
+const LANES: { key: keyof NonNullable<TeamSummary["tickets"]>; label: string; lane: string }[] = [
   { key: "backlog", label: "backlog", lane: "backlog" },
   { key: "inProgress", label: "in progress", lane: "in-progress" },
   { key: "testing", label: "testing", lane: "testing" },
@@ -327,7 +327,7 @@ export function TeamsPanel({ teams, selectedId }: { teams: TeamSummary[]; select
                   className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-2.5 py-1.5 text-sm hover:bg-white/10"
                 >
                   <span>{lane.label}</span>
-                  <span className="tabular-nums text-[color:var(--ck-text-tertiary)]">{team.tickets[lane.key]}</span>
+                  <span className="tabular-nums text-[color:var(--ck-text-tertiary)]">{team.tickets?.[lane.key] ?? "Unavailable"}</span>
                 </Link>
               </li>
             ))}
