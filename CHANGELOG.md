@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.12 — 2026-12-18
+
+- Fix dashboard false-empty teams and agents after manifest expiry; reuse shared
+  inventory discovery, add authoritative fallback and retryable unavailable states
+  without inventing ticket counts (#447).
+- Expose workflow node removal beside the selected node, preserving unrelated
+  graph data and save/run guards (#444).
+- Reconcile team Cron tabs with fresh scheduler inventory and explicit
+  refresh/retry states (#445).
+- Recognize Google Business accounts in the account picker (#446).
+- Synchronize package, lock and plugin versions to 0.6.12. Recipes is unchanged.
+
 ## 0.6.11 — 2026-12-16
 
 - Keep Chat agent discovery available after manifest expiry; show an explicit
