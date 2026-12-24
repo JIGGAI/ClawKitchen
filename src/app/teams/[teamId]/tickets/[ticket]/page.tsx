@@ -1,3 +1,4 @@
+import { TicketReadError } from "@/app/tickets/TicketReadError";
 import { TicketDetailClient } from "@/app/tickets/TicketDetailClient";
 import { getTicketMarkdown } from "@/lib/tickets";
 
@@ -9,7 +10,9 @@ export default async function TeamTicketDetailPage({
   params: Promise<{ teamId: string; ticket: string }>;
 }) {
   const { teamId, ticket } = await params;
-  const data = await getTicketMarkdown(teamId, ticket);
+  let data;
+  try { data = await getTicketMarkdown(teamId, ticket); }
+  catch (error) { return <TicketReadError error={error} />; }
 
   if (!data) {
     return (

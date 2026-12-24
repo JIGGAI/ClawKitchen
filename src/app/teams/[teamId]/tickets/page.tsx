@@ -1,3 +1,5 @@
+import { assertSafeTeamId } from "@/lib/workspace-file-safety";
+import { TicketReadError } from "@/app/tickets/TicketReadError";
 import { TicketsBoardClient } from "@/app/tickets/TicketsBoardClient";
 import { listTickets } from "@/lib/tickets";
 import { getWorkspaceDir } from "@/lib/paths";
@@ -10,8 +12,13 @@ export default async function TeamTicketsPage({
   params: Promise<{ teamId: string }>;
 }) {
   const { teamId } = await params;
-  const scope = teamId === "main" ? await getWorkspaceDir() : teamId;
-  const tickets = await listTickets(scope);
+  let tickets;
+  try {
+    assertSafeTeamId(teamId);
+    const scope = teamId === "main" ? await getWorkspaceDir() : teamId;
+    tickets = await listTickets(scope);
+  }
+  catch (error) { return <TicketReadError error={error} />; }
 
   return (
     <TicketsBoardClient

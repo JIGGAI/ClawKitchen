@@ -10,6 +10,7 @@ vi.mock("node:fs/promises", () => ({
     readFile: vi.fn(),
     mkdir: vi.fn(),
     writeFile: vi.fn(),
+    lstat: vi.fn(async () => ({ isSymbolicLink: () => false, isFile: () => true, nlink: 1 })),
   },
 }));
 

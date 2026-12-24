@@ -47,13 +47,11 @@ async function getAgents(): Promise<{ agentIds: string[]; error: string | null }
 export default async function RecipesPage({
   searchParams,
 }: {
-  searchParams?:
-    | Record<string, string | string[] | undefined>
-    | Promise<Record<string, string | string[] | undefined>>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   noStore();
 
-  const sp = (await Promise.resolve(searchParams)) ?? {};
+  const sp = (await searchParams) ?? {};
 
   // Fast path: read from manifest (single file read vs 2 subprocess calls ~10-15s)
   const manifest = await readManifest();

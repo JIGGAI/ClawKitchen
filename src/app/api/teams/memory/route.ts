@@ -1,3 +1,4 @@
+import { assertGenericWorkspaceFile } from "@/lib/workspace-file-safety";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
@@ -314,6 +315,7 @@ export async function POST(req: Request) {
 
     try {
       const memoryDir = path.join(teamDir, "shared-context", "memory");
+      await assertGenericWorkspaceFile(teamDir, memoryDir);
       await fs.mkdir(memoryDir, { recursive: true });
 
       // Append to any .jsonl file in the memory directory.
@@ -338,6 +340,7 @@ export async function POST(req: Request) {
         }
 
         const full = path.join(memoryDir, file);
+        await assertGenericWorkspaceFile(teamDir, full);
         const item: BaseMemoryItem = {
           ts,
           author,
@@ -359,6 +362,7 @@ export async function POST(req: Request) {
         }
 
         const full = path.join(memoryDir, fileName);
+        await assertGenericWorkspaceFile(teamDir, full);
         await fs.writeFile(full, content, "utf8");
         return NextResponse.json({ ok: true, teamId, file: fileName, op: "save-md" });
       }
@@ -376,6 +380,7 @@ export async function POST(req: Request) {
         }
 
         const full = path.join(memoryDir, file);
+        await assertGenericWorkspaceFile(teamDir, full);
         const lines = await readJsonlFile(full);
         // Remove the line (1-indexed)
         const idx = Math.floor(line) - 1;
@@ -403,12 +408,14 @@ export async function POST(req: Request) {
 
           const record: PinnedOp = { op: "pin", ts, actor, key, item };
           const full = path.join(memoryDir, PINNED_FILE);
+          await assertGenericWorkspaceFile(teamDir, full);
           await fs.appendFile(full, JSON.stringify(record) + "\n", "utf8");
           return NextResponse.json({ ok: true, teamId, op: "pin", key });
         }
 
         const record: PinnedOp = { op: "unpin", ts, actor, key };
         const full = path.join(memoryDir, PINNED_FILE);
+        await assertGenericWorkspaceFile(teamDir, full);
         await fs.appendFile(full, JSON.stringify(record) + "\n", "utf8");
         return NextResponse.json({ ok: true, teamId, op: "unpin", key });
       }

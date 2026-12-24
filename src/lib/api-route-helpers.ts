@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { assertSafeTeamId, assertWorkspaceRoot, WorkspacePathError } from "@/lib/workspace-file-safety";
 
 /** Parses JSON body; returns 400 on parse error. */
 export async function parseJsonBody(req: Request): Promise<{ body: Record<string, unknown> } | NextResponse> {
@@ -60,14 +61,22 @@ export function installSkillErrorResponse(
 async function resolveTeamContext(teamId: string): Promise<TeamContext | NextResponse> {
   if (!teamId) return NextResponse.json({ ok: false, error: "teamId is required" }, { status: 400 });
 
+  try { assertSafeTeamId(teamId); } catch (error) {
+    return NextResponse.json({ ok: false, error: errorMessage(error) }, { status: 400 });
+  }
   const cfg = await readOpenClawConfig();
   const baseWorkspace = String(cfg.agents?.defaults?.workspace ?? "").trim();
   if (!baseWorkspace) {
     return NextResponse.json({ ok: false, error: "agents.defaults.workspace not set" }, { status: 500 });
   }
 
-  const teamDir = teamDirFromBaseWorkspace(baseWorkspace, teamId);
-  return { teamId, teamDir };
+  try {
+    const teamDir = teamDirFromBaseWorkspace(baseWorkspace, teamId);
+    await assertWorkspaceRoot(teamDir);
+    return { teamId, teamDir };
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: errorMessage(error) }, { status: error instanceof WorkspacePathError ? error.status : 500 });
+  }
 }
 
 /** Resolves teamId and teamDir from URL search params. Returns error response if invalid. */
@@ -112,6 +121,7 @@ async function resolveAgentContext(agentId: string): Promise<AgentContext | Next
   if (!agentId) return NextResponse.json({ ok: false, error: "agentId is required" }, { status: 400 });
   try {
     const ws = await resolveAgentWorkspace(agentId);
+    await assertWorkspaceRoot(ws);
     return { agentId, ws };
   } catch (e: unknown) {
     return NextResponse.json({ ok: false, error: errorMessage(e) }, { status: 404 });

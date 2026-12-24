@@ -34,6 +34,8 @@ export function TicketDetailClient(props: {
 
   const [commentAuthor, setCommentAuthor] = useState<string>("");
   const [commentBody, setCommentBody] = useState<string>("");
+  const [transitionOwner, setTransitionOwner] = useState("");
+  const [actionability, setActionability] = useState("");
 
   async function moveToGoals() {
     setError(null);
@@ -58,7 +60,10 @@ export function TicketDetailClient(props: {
     await fetchJson(`/api/teams/${encodeURIComponent(props.teamId)}/tickets/move`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ticket: props.ticketId, to }),
+      body: JSON.stringify({ ticket: props.ticketId, to,
+        ...(transitionOwner ? { owner: transitionOwner } : {}),
+        ...(actionability ? { actionability } : {}),
+      }),
     });
   }
 
@@ -102,7 +107,7 @@ export function TicketDetailClient(props: {
           <div className="text-sm font-semibold text-[color:var(--ck-text-primary)]">Ticket</div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <label className="flex items-center gap-2 text-xs text-[color:var(--ck-text-secondary)]">
-              <span>Status</span>
+              <span>Request status</span>
               <select
                 className="rounded border border-[color:var(--ck-border-subtle)] bg-white/5 px-2 py-1 text-xs text-[color:var(--ck-text-primary)]"
                 disabled={isPending}
@@ -113,7 +118,7 @@ export function TicketDetailClient(props: {
 
                   if (next === "done") {
                     const ok = window.confirm(
-                      "Mark this ticket done? This will move the file to work/done and add an audit comment.",
+                      "Request Done? The shared lifecycle service must verify the required review and closeout evidence. This does not override any gate.",
                     );
                     if (!ok) return;
                   }
@@ -135,17 +140,36 @@ export function TicketDetailClient(props: {
               </select>
             </label>
 
+            <label className="text-xs">Transition owner
+              <input aria-label="Transition owner" placeholder="keep owner (QA: test)" value={transitionOwner}
+                onChange={(event) => setTransitionOwner(event.target.value.trim())} disabled={isPending}
+                className="ml-2 rounded border bg-transparent px-2 py-1" />
+            </label>
+            <label className="text-xs">Actionability
+              <select aria-label="Actionability" value={actionability} onChange={(event) => setActionability(event.target.value)} disabled={isPending}
+                className="ml-2 rounded border bg-transparent px-2 py-1">
+                <option value="">service default</option>
+                <option value="active">active</option><option value="blocked">blocked</option>
+                <option value="waiting">waiting</option><option value="date-gated">date-gated</option>
+              </select>
+            </label>
+            <button disabled={isPending || (!transitionOwner && !actionability)} className="rounded border px-2 py-1 text-xs"
+              onClick={() => startTransition(() => {
+                moveTicket(props.stage).then(() => router.refresh()).catch((err: unknown) => setError(errorMessage(err)));
+              })}>Apply workflow fields</button>
             <button
               className="rounded border border-[color:var(--ck-border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--ck-text-secondary)] hover:border-[color:var(--ck-border-strong)]"
               onClick={() => setConfirm({ kind: "goals" })}
-              disabled={isPending}
+              title="Unavailable until supported by the shared lifecycle service"
+              disabled={true}
             >
               Move to Goals
             </button>
             <button
               className="rounded border border-[color:var(--ck-accent-red)] bg-[color:var(--ck-accent-red-soft)] px-3 py-1.5 text-xs font-medium text-[color:var(--ck-accent-red)] hover:bg-[color:var(--ck-accent-red-soft-strong)]"
               onClick={() => setConfirm({ kind: "delete" })}
-              disabled={isPending}
+              title="Unavailable until supported by the shared lifecycle service"
+              disabled={true}
             >
               Delete Ticket
             </button>
