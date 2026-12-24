@@ -2,7 +2,7 @@
   "id": "kitchen",
   "name": "ClawKitchen",
   "description": "Local UI for managing OpenClaw recipes, teams, agents, cron jobs, and skills.",
-  "version": "0.6.12",
+  "version": "0.6.13",
   "configSchema": {
     "type": "object",
     "additionalProperties": false,

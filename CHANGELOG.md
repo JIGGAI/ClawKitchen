@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.13 — 2026-12-24
+
+- Include the merged guarded ticket lifecycle integration: separate assignment
+  from activation, preserve revision-aware editing and authoritative board reads,
+  and validate shared-service receipts.
+- Include reviewed isolated CI provisioning and phase-scoped release verification;
+  retain the exact compatible Recipes fixture pin.
+- Synchronize package, lockfile and plugin versions to 0.6.13. Release preparation
+  only; publication and live installation require separate approval.
+
 ## 0.6.12 — 2026-12-18
 
 - Fix dashboard false-empty teams and agents after manifest expiry; reuse shared
