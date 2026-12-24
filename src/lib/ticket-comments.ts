@@ -67,7 +67,8 @@ export function parseTicketComments(md: string): TicketComment[] {
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/\r$/, "");
-    const m = line.match(header);
+    // Shared ticket-service emits plain dated headings; retain legacy bold headings.
+    const m = line.match(header) ?? line.match(/^- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})? UTC)\s+—\s+(.*)$/);
     if (m) {
       if (current) out.push({ ...current, body: current.body.trimEnd() });
       const timestamp = m[1].trim();

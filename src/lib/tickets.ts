@@ -2,6 +2,8 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { assertSafeTeamId } from "@/lib/workspace-file-safety";
+import { prepareTicketBoardRead, assertNoPendingTicketJournal, readStableTicket, readTicketLane, ticketVersion, BOARD_BUSY } from "@/lib/ticket-board-read";
 
 export type TicketStage = "backlog" | "in-progress" | "testing" | "done";
 
@@ -22,12 +24,6 @@ export interface TicketSummary {
   ageHours: number;
 }
 
-function assertSafeTeamId(teamId: string) {
-  // Conservative: matches OpenClaw team ids like "development-team".
-  if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(teamId)) {
-    throw new Error(`Invalid teamId "${teamId}"`);
-  }
-}
 
 function isPathLike(s: string) {
   return s.includes("/") || s.includes("\\");
@@ -101,7 +97,7 @@ export function parseTitle(md: string) {
 
   // Otherwise derive from the slug: strip leading number + hyphen, then de-kebab.
   const derivedRaw = header
-    .replace(/^\d{4}-/, "")
+    .replace(/^\d{4,}-/, "")
     .replace(/[-_]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -127,15 +123,16 @@ export function parseTitle(md: string) {
 }
 
 function parseField(md: string, field: string): string | null {
-  const re = new RegExp(`^${field}:\\s*(.*)$`, "mi");
+  const re = new RegExp(`^${field}:[ \\t]*(.*)$`, "mi");
   const m = md.match(re);
   return m?.[1]?.trim() || null;
 }
 
 export function parseNumberFromFilename(filename: string): number | null {
-  const m = filename.match(/^(\d{4})-/);
+  const m = filename.match(/^(\d{4,})-[a-zA-Z0-9][a-zA-Z0-9._-]*\.md$/);
   if (!m) return null;
-  return Number(m[1]);
+  const number = Number(m[1]);
+  return Number.isSafeInteger(number) ? number : null;
 }
 
 function teamIdFromTeamDir(teamDir: string): string {
@@ -176,22 +173,27 @@ export async function listTickets(teamIdOrDir: string): Promise<TicketSummary[]>
   const teamId = isPathLike(teamIdOrDir) ? teamIdFromTeamDir(teamIdOrDir) : teamIdOrDir;
   const stages: TicketStage[] = ["backlog", "in-progress", "testing", "done"];
   const all: TicketSummary[] = [];
+  const root = isPathLike(teamIdOrDir) ? path.resolve(teamIdOrDir) : teamWorkspace(teamIdOrDir);
+  await prepareTicketBoardRead(root);
+  const lanes = new Map<string, string>();
+  const versions = new Map<string, string>();
+  const numbers = new Set<number>();
 
   for (const stage of stages) {
-    let files: string[] = [];
-    try {
-      files = await fs.readdir(stageDir(stage, teamIdOrDir));
-    } catch {
-      files = [];
-    }
+    const dir = stageDir(stage, root);
+    const files = await readTicketLane(dir);
+    lanes.set(dir, JSON.stringify(files));
 
     for (const f of files) {
       if (!f.endsWith(".md")) continue;
       const number = parseNumberFromFilename(f);
       if (number == null) continue;
+      if (numbers.has(number)) throw new Error("Duplicate canonical ticket number; reconcile the board before reading");
+      numbers.add(number);
 
       const file = path.join(stageDir(stage, teamIdOrDir), f);
-      const [md, stat] = await Promise.all([fs.readFile(file, "utf8"), fs.stat(file)]);
+      const { markdown: md, stat } = await readStableTicket(file);
+      versions.set(file, ticketVersion(stat));
 
       const title = parseTitle(md);
       const owner = parseField(md, "Owner");
@@ -212,6 +214,14 @@ export async function listTickets(teamIdOrDir: string): Promise<TicketSummary[]>
     }
   }
 
+  await assertNoPendingTicketJournal(root);
+  for (const [dir, names] of lanes) {
+    if (JSON.stringify(await readTicketLane(dir)) !== names) throw new Error(BOARD_BUSY);
+  }
+  for (const [file, version] of versions) {
+    if (ticketVersion(await fs.stat(file)) !== version) throw new Error(BOARD_BUSY);
+  }
+  await assertNoPendingTicketJournal(root);
   all.sort((a, b) => a.number - b.number);
   return all;
 }
@@ -257,12 +267,16 @@ export async function getTicketMarkdown(
   const hit = await getTicketByIdOrNumber(ticketIdOrNumber, teamId);
   if (!hit) return null;
 
+  const root = teamWorkspace(teamId);
+  await assertNoPendingTicketJournal(root);
+  const { markdown } = await readStableTicket(hit.file);
+  await assertNoPendingTicketJournal(root);
   return {
     teamId: hit.teamId,
     id: hit.id,
     file: hit.file,
-    markdown: await fs.readFile(hit.file, "utf8"),
-    owner: hit.owner,
+    markdown,
+    owner: parseField(markdown, "Owner"),
     stage: hit.stage,
   };
 }

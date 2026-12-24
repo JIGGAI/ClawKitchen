@@ -99,6 +99,7 @@ function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
   const [teamFileError, setTeamFileError] = useState<string>("");
   const [fileName, setFileName] = useState<string>("SOUL.md");
   const [fileContent, setFileContent] = useState<string>("");
+  const [fileRevision, setFileRevision] = useState<{ teamId: string; name: string; revision: string } | null>(null);
 
   const [cronJobs, setCronJobs] = useState<unknown[]>([]);
   const [cronLoading, setCronLoading] = useState(false);
@@ -325,13 +326,14 @@ function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
     setSaving(true);
     setTeamFileError("");
     try {
-      const json = await fetchJson<{ ok?: boolean; content?: string }>(
+      const json = await fetchJson<{ ok?: boolean; content?: string; revision?: string }>(
         `/api/teams/file?teamId=${encodeURIComponent(teamId)}&name=${encodeURIComponent(name)}`,
         { cache: "no-store" }
       );
       if (!json.ok) throw new Error("Failed to load file");
       setFileName(name);
       setFileContent(String(json.content ?? ""));
+      setFileRevision(typeof json.revision === "string" ? { teamId, name, revision: json.revision } : null);
     } catch (e: unknown) {
       setTeamFileError(errorMessage(e));
     } finally {
@@ -343,12 +345,14 @@ function TeamEditorContent({ teamId, teamName, initialTab }: TeamEditorProps) {
     setSaving(true);
     setTeamFileError("");
     try {
-      const json = await fetchJson<{ ok?: boolean }>("/api/teams/file", {
+      const json = await fetchJson<{ ok?: boolean; revision?: string }>("/api/teams/file", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ teamId, name: fileName, content: fileContent }),
+        body: JSON.stringify({ teamId, name: fileName, content: fileContent,
+          expectedRevision: fileRevision?.teamId === teamId && fileRevision.name === fileName ? fileRevision.revision : undefined }),
       });
       if (!json.ok) throw new Error("Failed to save file");
+      if (typeof json.revision === "string") setFileRevision({ teamId, name: fileName, revision: json.revision });
     } catch (e: unknown) {
       setTeamFileError(errorMessage(e));
     } finally {

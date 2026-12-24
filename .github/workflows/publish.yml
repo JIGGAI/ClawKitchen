@@ -45,6 +45,13 @@ jobs:
           test -n "$RELEASE_VERSION"
           node scripts/check-openclaw-plugin-version.mjs
       - run: npm ci --include=dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test fixture provisioning contracts
+        run: node --test scripts/ci/provision-recipes-regressions.mjs
+      - name: Provision exact reviewed Recipes fixture
+        run: node scripts/ci/provision-recipes.mjs
       - name: Isolated tests, build, real pack and import smoke
         run: node scripts/release-check.mjs
       - name: Retain reviewed artifact

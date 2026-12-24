@@ -3,7 +3,7 @@ import { GET } from "../agents/files/route";
 
 vi.mock("@/lib/openclaw", () => ({ runOpenClaw: vi.fn() }));
 vi.mock("node:fs/promises", () => ({
-  default: { stat: vi.fn() },
+  default: { lstat: vi.fn(async () => ({ isSymbolicLink: () => false, isFile: () => false })), stat: vi.fn() },
 }));
 
 import { runOpenClaw } from "@/lib/openclaw";

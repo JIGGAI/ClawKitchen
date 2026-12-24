@@ -106,6 +106,7 @@ export function TicketAssignControl({
         ) : null}
       </div>
 
+      <p className="mt-2 text-xs text-[color:var(--ck-text-tertiary)]">Assignment keeps the current lane. Use Status to request activation or handoff; workflow gates still apply.</p>
       {error ? <div className="mt-2 text-xs text-red-300">{error}</div> : null}
     </div>
   );

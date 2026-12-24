@@ -6,11 +6,17 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -18,6 +24,13 @@ jobs:
           cache: "npm"
 
       - run: npm ci --include=dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test fixture provisioning contracts
+        run: node --test scripts/ci/provision-recipes-regressions.mjs
+      - name: Provision exact reviewed Recipes fixture
+        run: node scripts/ci/provision-recipes.mjs
 
       - name: Require tests when src/lib changes
         if: github.event_name == 'pull_request'
@@ -27,12 +40,28 @@ jobs:
           PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
         run: |
           node -e 'const labels=JSON.parse(process.env.PR_LABELS_JSON||"[]").map(l=>String(l.name||"")); if(labels.includes("no-tests-ok")) { console.log("[require-tests] bypass via label no-tests-ok"); process.exit(0); }'
+          git cat-file -e "$GITHUB_BASE_SHA^{commit}"
+          git cat-file -e "$GITHUB_SHA^{commit}"
           ./scripts/ci/require-tests-for-lib-changes.sh
 
       - run: npm run lint && npm run coverage
+        env:
+          HOME: ${{ env.CK_FIXTURE_HOME }}
+          USERPROFILE: ${{ env.CK_FIXTURE_HOME }}
+          OPENCLAW_STATE_DIR: ${{ env.CK_FIXTURE_HOME }}/.openclaw
+          OPENCLAW_CONFIG_PATH: ${{ env.CK_FIXTURE_HOME }}/.openclaw/openclaw.json
+          NEXT_TELEMETRY_DISABLED: '1'
+          NODE_ENV: test
 
       - name: Build Next before verifying actual runtime archive
         run: npm run build && npm run verify:runtime-package
+        env:
+          HOME: ${{ env.CK_FIXTURE_HOME }}
+          USERPROFILE: ${{ env.CK_FIXTURE_HOME }}
+          OPENCLAW_STATE_DIR: ${{ env.CK_FIXTURE_HOME }}/.openclaw
+          OPENCLAW_CONFIG_PATH: ${{ env.CK_FIXTURE_HOME }}/.openclaw/openclaw.json
+          NEXT_TELEMETRY_DISABLED: '1'
+          NODE_ENV: production
 
       - name: Check for code duplication (jscpd)
         run: npm run dup:check

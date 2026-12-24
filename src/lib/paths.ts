@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { assertSafeTeamId } from "@/lib/workspace-file-safety";
 
 type OpenClawConfig = {
   agents?: { defaults?: { workspace?: string } };
@@ -54,6 +55,7 @@ export async function getWorkspaceGoalsDir() {
 }
 
 export async function getTeamWorkspaceDir(teamId: string) {
+  assertSafeTeamId(teamId);
   const home = os.homedir();
   if (!home) throw new Error("Could not resolve home directory");
   return path.join(home, ".openclaw", `workspace-${teamId}`);
@@ -61,6 +63,7 @@ export async function getTeamWorkspaceDir(teamId: string) {
 
 /** Team workspace dir derived from agents.defaults.workspace (sibling: .. / workspace-{teamId}) */
 export function teamDirFromBaseWorkspace(baseWorkspace: string, teamId: string) {
+  assertSafeTeamId(teamId);
   // Special-case: treat "main" as the personal workspace (agents.defaults.workspace).
   // This lets Kitchen expose a selectable "main" scope without creating a separate
   // ~/.openclaw/workspace-main folder.
