@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.14 — 2026-12-28
+
+- Restore existing ticket read, assignment, comment and move behavior by reverting the shared-helper lifecycle integration and associated editor ownership changes (#452).
+- Remove the added dependency on the new Recipes ticket-helper service while retaining earlier dashboard, inventory, workflow-editor and Cron-view fixes.
+- Synchronize package, lockfile and plugin versions for a new public release; previously published 0.6.13 is not overwritten.
+- No team-data migration or OpenClaw core changes are included.
+
 ## 0.6.13 — 2026-12-24
 
 - Include the merged guarded ticket lifecycle integration: separate assignment
