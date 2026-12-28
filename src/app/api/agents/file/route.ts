@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { errorMessage } from "@/lib/errors";
-import { assertReadableWorkspaceFile, assertGenericWorkspaceFile, WorkspacePathError } from "@/lib/workspace-file-safety";
 import { assertSafeRelativeFileName } from "@/lib/paths";
 import { getAgentContextFromBody, getAgentContextFromQuery } from "@/lib/api-route-helpers";
 
@@ -19,7 +18,6 @@ export async function GET(req: Request) {
   const filePath = path.join(ws, safe);
 
   try {
-    await assertReadableWorkspaceFile(ws, filePath);
     const content = await fs.readFile(filePath, "utf8");
     return NextResponse.json({ ok: true, agentId, workspace: ws, name: safe, filePath, content });
   } catch (e: unknown) {
@@ -41,12 +39,7 @@ export async function PUT(req: Request) {
   const safe = assertSafeRelativeFileName(name);
   const filePath = path.join(ws, safe);
 
-  try {
-    await assertGenericWorkspaceFile(ws, filePath);
-    await fs.mkdir(path.dirname(filePath), { recursive: true });
-    await fs.writeFile(filePath, content, "utf8");
-  } catch (error) {
-    return NextResponse.json({ ok: false, error: errorMessage(error) }, { status: error instanceof WorkspacePathError ? error.status : 500 });
-  }
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, content, "utf8");
   return NextResponse.json({ ok: true, agentId, workspace: ws, name: safe, filePath });
 }

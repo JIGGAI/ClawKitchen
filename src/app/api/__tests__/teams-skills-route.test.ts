@@ -6,7 +6,7 @@ vi.mock("@/lib/paths", async (importOriginal) => {
   return { ...actual, readOpenClawConfig: vi.fn() };
 });
 vi.mock("node:fs/promises", () => ({
-  default: { lstat: vi.fn(async () => ({ isSymbolicLink: () => false, isFile: () => false })), readdir: vi.fn() },
+  default: { readdir: vi.fn() },
 }));
 
 import { readOpenClawConfig } from "@/lib/paths";
