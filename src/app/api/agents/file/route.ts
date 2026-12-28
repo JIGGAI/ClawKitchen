@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { errorMessage } from "@/lib/errors";
-import { assertGenericWorkspaceFile, WorkspacePathError } from "@/lib/workspace-file-safety";
+import { assertReadableWorkspaceFile, assertGenericWorkspaceFile, WorkspacePathError } from "@/lib/workspace-file-safety";
 import { assertSafeRelativeFileName } from "@/lib/paths";
 import { getAgentContextFromBody, getAgentContextFromQuery } from "@/lib/api-route-helpers";
 
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const filePath = path.join(ws, safe);
 
   try {
-    await assertGenericWorkspaceFile(ws, filePath);
+    await assertReadableWorkspaceFile(ws, filePath);
     const content = await fs.readFile(filePath, "utf8");
     return NextResponse.json({ ok: true, agentId, workspace: ws, name: safe, filePath, content });
   } catch (e: unknown) {

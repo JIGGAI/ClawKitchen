@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { errorMessage } from "@/lib/errors";
-import { assertGenericWorkspaceFile, WorkspacePathError } from "@/lib/workspace-file-safety";
+import { assertReadableWorkspaceFile, assertGenericWorkspaceFile, WorkspacePathError } from "@/lib/workspace-file-safety";
 import { assertSafeRelativeFileName } from "@/lib/paths";
 import { isTicketLanePath, readTicketFile, writeTicketFile, TicketMutationError } from "@/lib/ticket-mutations";
 import { HIDDEN_ENTRY_NAMES } from "@/lib/workspace-tree";
@@ -31,6 +31,7 @@ export async function GET(req: Request) {
         const receipt = await readTicketFile(teamId, safe);
         return NextResponse.json({ ...receipt, name: receipt.path, filePath });
       }
+      await assertReadableWorkspaceFile(teamDir, filePath);
       const content = await fs.readFile(filePath, "utf8");
       return NextResponse.json({ ok: true, teamId, name: safe, filePath, content });
     } catch (e: unknown) {

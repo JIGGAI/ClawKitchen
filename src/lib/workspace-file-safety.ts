@@ -36,11 +36,26 @@ export async function assertWorkspaceRoot(root: string) {
   await assertUnlinkedPath(root);
 }
 
-/** Generic editors may not be used as an alternate ticket mutation authority. */
-export async function assertGenericWorkspaceFile(root: string, file: string) {
+/** Read safety remains independent of installer ownership; tickets use their service. */
+export async function assertReadableWorkspaceFile(root: string, file: string) {
   await assertWorkspaceRoot(root);
   const relative = path.relative(path.resolve(root), path.resolve(file));
   if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) throw new WorkspacePathError("File escapes workspace", 400);
   if (isTicketStoragePath(path.resolve(file))) throw new WorkspacePathError("Canonical tickets require the team ticket service and a revision; use the ticket editor");
   await assertUnlinkedPath(path.resolve(file));
+}
+
+/** Generic editors may not be used as an alternate mutation authority. */
+export async function assertGenericWorkspaceFile(root: string, file: string) {
+  await assertReadableWorkspaceFile(root, file);
+  // These executable artifacts are published only by the generation installer.
+  // Reserve them even before first installation, avoiding a check/write race
+  // between initial publication and a generic editor creating the legacy file.
+  const parts = path.resolve(file).split(path.sep);
+  const helperFile = parts.at(-2) === "scripts"
+    && ["ticket-transition.py", "operational_policy.py"].includes(parts.at(-1) ?? "");
+  const generationFile = parts.some((part, i) => part === "scripts" && parts[i + 1] === ".ticket-helper");
+  if (helperFile || generationFile) {
+    throw new WorkspacePathError("Helper artifacts require the supported Recipes helper-install transaction");
+  }
 }
