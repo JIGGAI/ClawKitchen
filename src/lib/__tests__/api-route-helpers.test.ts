@@ -17,7 +17,7 @@ import { readOpenClawConfig } from "@/lib/paths";
 import fs from "node:fs/promises";
 
 vi.mock("node:fs/promises", () => ({
-  default: { lstat: vi.fn(async () => ({ isSymbolicLink: () => false, isFile: () => false })), stat: vi.fn() },
+  default: { stat: vi.fn() },
 }));
 
 describe("api-route-helpers", () => {

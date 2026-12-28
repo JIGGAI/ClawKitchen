@@ -16,10 +16,6 @@ const { readdirMock } = vi.hoisted(() => ({
 
 vi.mock("node:fs/promises", () => ({
   default: {
-    lstat: vi.fn(async (file: string) => {
-      if (String(file).endsWith(".ticket-transition-journal.json")) throw Object.assign(new Error("missing journal"), { code: "ENOENT" });
-      return { isSymbolicLink: () => false, isFile: () => false };
-    }),
     readdir: readdirMock,
     readFile: vi.fn(),
     stat: vi.fn(),
@@ -68,8 +64,7 @@ describe("tickets", () => {
     it("returns null for invalid filenames", () => {
       expect(parseNumberFromFilename("abc-def.md")).toBeNull();
       expect(parseNumberFromFilename("33-something.md")).toBeNull();
-      expect(parseNumberFromFilename("00333-five-digits.md")).toBe(333);
-      expect(parseNumberFromFilename("10000-task.md")).toBe(10000);
+      expect(parseNumberFromFilename("00333-too-long.md")).toBeNull();
     });
   });
 
@@ -85,12 +80,7 @@ describe("tickets", () => {
         .mockResolvedValueOnce(["0033-fix-login.md"])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([])
-        .mockImplementation(async (dir) => {
-          if (!String(dir).endsWith("/backlog")) return [];
-          const first = await readdirMock.mock.results[0].value;
-          return first ?? [];
-        });
+        .mockResolvedValueOnce([]);
 
       vi.mocked(fs.readFile).mockResolvedValue("# 0033-fix-login Fix Login\n\nOwner: alice");
       vi.mocked(fs.stat).mockResolvedValue({
@@ -107,17 +97,12 @@ describe("tickets", () => {
       expect(result[0].stage).toBe("backlog");
     });
 
-    it("accepts empty stages", async () => {
+    it("skips stages that throw", async () => {
       readdirMock
+        .mockRejectedValueOnce(new Error("no dir"))
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([])
-        .mockImplementation(async (dir) => {
-          if (!String(dir).endsWith("/backlog")) return [];
-          const first = await readdirMock.mock.results[0].value;
-          return first ?? [];
-        });
+        .mockResolvedValueOnce([]);
 
       const result = await listTickets("dev");
       expect(result).toEqual([]);
@@ -128,12 +113,7 @@ describe("tickets", () => {
         .mockResolvedValueOnce(["0033-a.md", "readme.txt"])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([])
-        .mockImplementation(async (dir) => {
-          if (!String(dir).endsWith("/backlog")) return [];
-          const first = await readdirMock.mock.results[0].value;
-          return first ?? [];
-        });
+        .mockResolvedValueOnce([]);
 
       vi.mocked(fs.readFile).mockResolvedValue("# 0033-a\n");
       vi.mocked(fs.stat).mockResolvedValue({
@@ -168,17 +148,11 @@ describe("tickets", () => {
 
   describe("getTicketMarkdown", () => {
     beforeEach(() => {
-      readdirMock.mockReset();
       readdirMock
         .mockResolvedValueOnce(["0033-fix.md"])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([])
-        .mockImplementation(async (dir) => {
-          if (!String(dir).endsWith("/backlog")) return [];
-          const first = await readdirMock.mock.results[0].value;
-          return first ?? [];
-        });
+        .mockResolvedValueOnce([]);
       vi.mocked(fs.readFile)
         .mockResolvedValueOnce("# 0033-fix Fix it\n")
         .mockResolvedValueOnce("# 0033-fix Fix it\n");
